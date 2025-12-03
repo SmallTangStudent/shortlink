@@ -7,7 +7,12 @@
     <groupId>com.nageoffer.shortlink</groupId>
     <artifactId>shortlink-all</artifactId>
     <version>1.0-SNAPSHOT</version>
-
+    <packaging>pom</packaging>
+    <modules>
+        <module>admine</module>
+        <module>project</module>
+        <module>gateway</module>
+    </modules>
     <properties>
         <java.version>17</java.version>
         <spring-boot.version>3.0.7</spring-boot.version>
@@ -22,7 +27,32 @@
         <hutool-all.version>5.8.20</hutool-all.version>
         <redisson.version>3.21.3</redisson.version>
         <guava.version>30.0-jre</guava.version>
+        <maven.compiler.source>${java.version}</maven.compiler.source>
+        <maven.compiler.target>${java.version}</maven.compiler.target>
     </properties>
+<dependencies>
+    <dependency>
+        <groupId>org.projectlombok</groupId>
+        <artifactId>lombok</artifactId>
+    </dependency>
+</dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <!-- Maven 3.8.6推荐使用3.8.1+版本（兼容且稳定） -->
+                <version>3.8.1</version>
+                <configuration>
+                    <!-- 显式指定JDK路径（可选，解决环境变量冲突） -->
+                    <fork>true</fork>
+                    <executable>C:\Program Files\Java\jdk-17.x.x\bin\javac</executable>
+                    <compilerVersion>17</compilerVersion>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
     <dependencyManagement>
         <dependencies>
             <dependency>
@@ -96,6 +126,7 @@
                 <artifactId>guava</artifactId>
                 <version>${guava.version}</version>
             </dependency>
+
         </dependencies>
     </dependencyManagement>
 </project>
