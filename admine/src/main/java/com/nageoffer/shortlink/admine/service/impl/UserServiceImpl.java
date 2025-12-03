@@ -23,8 +23,11 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
         //直接编写的sql
         LambdaQueryWrapper<UserDo> wrapper = Wrappers.lambdaQuery(UserDo.class).eq(UserDo::getUsername, username);
         UserDo userDo = baseMapper.selectOne(wrapper);
+        if (userDo == null) {
+            return null;
+        }
         UserRespDTO result = new UserRespDTO();
-        BeanUtils.copyProperties(userDo,result);
+        BeanUtils.copyProperties(userDo,result); // 此方法需要判空才可以，否则会报错
         return result;
     }
 }

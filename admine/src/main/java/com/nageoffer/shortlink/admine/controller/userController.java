@@ -1,6 +1,8 @@
 package com.nageoffer.shortlink.admine.controller;
 
 
+import com.nageoffer.shortlink.admine.common.convention.result.Result;
+import com.nageoffer.shortlink.admine.common.enums.UserErrorCodeEnum;
 import com.nageoffer.shortlink.admine.dto.resp.UserRespDTO;
 import com.nageoffer.shortlink.admine.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -22,8 +24,14 @@ public class userController {
      *提供用户名获取用户信息
      */
     @GetMapping("/api/shortlink/v1/user/{username}")
-    public UserRespDTO user(@PathVariable("username") String username){
-        return userService.getUserByUsername(username);
+    public Result<UserRespDTO> user(@PathVariable("username") String username){
+        UserRespDTO respDTO = userService.getUserByUsername(username);
+        if (respDTO != null) {
+            return new Result<UserRespDTO>().setCode("0").setData(respDTO).setMessage("success");
+        }
+        else {
+            return new Result<UserRespDTO>().setCode(UserErrorCodeEnum.USER_NULL.code()).setMessage(UserErrorCodeEnum.USER_NULL.message());
+        }
     }
 
 }
