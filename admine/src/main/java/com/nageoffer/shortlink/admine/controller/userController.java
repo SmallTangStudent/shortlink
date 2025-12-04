@@ -1,8 +1,10 @@
 package com.nageoffer.shortlink.admine.controller;
 
 
+import cn.hutool.core.bean.BeanUtil;
 import com.nageoffer.shortlink.admine.common.convention.result.Result;
 import com.nageoffer.shortlink.admine.common.convention.result.Results;
+import com.nageoffer.shortlink.admine.dto.resp.UserActualRespDTO;
 import com.nageoffer.shortlink.admine.dto.resp.UserRespDTO;
 import com.nageoffer.shortlink.admine.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -29,5 +31,12 @@ public class userController {
         UserRespDTO respDTO = userService.getUserByUsername(username);
             return Results.success(respDTO);
     }
-
+    /**
+     * 提供用户名获取用户无脱敏信息
+     */
+    @GetMapping("/api/shortlink/v1/actual/user/{username}")
+    public Result<UserActualRespDTO> actualuser(@PathVariable("username") String username) {
+        UserRespDTO respDTO = userService.getUserByUsername(username);
+        return Results.success(BeanUtil.toBean(respDTO,UserActualRespDTO.class) );
+    }
 }
