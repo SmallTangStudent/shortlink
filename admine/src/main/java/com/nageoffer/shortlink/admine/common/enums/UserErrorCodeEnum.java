@@ -9,7 +9,9 @@ import com.nageoffer.shortlink.admine.common.convention.errorcode.IErrorCode;
  */
 public enum UserErrorCodeEnum implements IErrorCode {
     USER_NULL("B000200", "用户记录不存在"),//注意是,
-    USER_EXIST("B000201","用户记录已存在");
+    USER_NAME_EXIST("B000201","用户名已存在"),
+    USER_EXIST("B000202","用户记录已存在"),
+    USER_SAVE_ERROR("B000203","用户添加失败");
     private final String code;
 
     private final String message;

@@ -3,6 +3,7 @@ package com.nageoffer.shortlink.admine.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.nageoffer.shortlink.admine.dao.entity.UserDo;
+import com.nageoffer.shortlink.admine.dto.req.UserReqDTO;
 import com.nageoffer.shortlink.admine.dto.resp.UserRespDTO;
 
 /**
@@ -16,4 +17,6 @@ public interface UserService extends IService<UserDo> {
      * @return UserRespDTO   用户返回实体
      */
     UserRespDTO getUserByUsername(String userName);
+    Boolean hasUserName(String username);
+    void register(UserReqDTO userReqDTO);
 }

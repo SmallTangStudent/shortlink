@@ -4,13 +4,12 @@ package com.nageoffer.shortlink.admine.controller;
 import cn.hutool.core.bean.BeanUtil;
 import com.nageoffer.shortlink.admine.common.convention.result.Result;
 import com.nageoffer.shortlink.admine.common.convention.result.Results;
+import com.nageoffer.shortlink.admine.dto.req.UserReqDTO;
 import com.nageoffer.shortlink.admine.dto.resp.UserActualRespDTO;
 import com.nageoffer.shortlink.admine.dto.resp.UserRespDTO;
 import com.nageoffer.shortlink.admine.service.UserService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * @Date 2025/12/3 16:21
@@ -27,7 +26,7 @@ public class userController {
      * 提供用户名获取用户信息
      */
     @GetMapping("/api/shortlink/v1/user/{username}")
-    public Result<UserRespDTO> user(@PathVariable("username") String username) {
+    public Result<UserRespDTO> getUserByUsername(@PathVariable("username") String username) {
         UserRespDTO respDTO = userService.getUserByUsername(username);
             return Results.success(respDTO);
     }
@@ -35,8 +34,24 @@ public class userController {
      * 提供用户名获取用户无脱敏信息
      */
     @GetMapping("/api/shortlink/v1/actual/user/{username}")
-    public Result<UserActualRespDTO> actualuser(@PathVariable("username") String username) {
+    public Result<UserActualRespDTO> getUserActualByUsername(@PathVariable("username") String username) {
         UserRespDTO respDTO = userService.getUserByUsername(username);
         return Results.success(BeanUtil.toBean(respDTO,UserActualRespDTO.class) );
+    }
+    /**
+     * 判断用户名是否存在
+     */
+    @GetMapping("/api/shortlink/v1/user/has-username")
+    public Result<Boolean> hasUserName(@RequestParam("username") String username){
+        Boolean hasUserName = userService.hasUserName(username);
+        return Results.success(hasUserName);
+    }
+    /**
+     * 添加用户
+     */
+    @PostMapping("/api/shortlink/v1/user")
+    public Result<Void> register(@RequestBody UserReqDTO userReqDTO) {
+        userService.register(userReqDTO);
+        return Results.success();
     }
 }
