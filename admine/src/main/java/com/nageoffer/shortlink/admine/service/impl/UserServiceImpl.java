@@ -3,6 +3,7 @@ package com.nageoffer.shortlink.admine.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.nageoffer.shortlink.admine.common.constant.RedisCacheConstant;
@@ -11,6 +12,7 @@ import com.nageoffer.shortlink.admine.common.enums.UserErrorCodeEnum;
 import com.nageoffer.shortlink.admine.dao.entity.UserDo;
 import com.nageoffer.shortlink.admine.dao.mapper.UserMapper;
 import com.nageoffer.shortlink.admine.dto.req.UserReqDTO;
+import com.nageoffer.shortlink.admine.dto.req.UserUpdateReqDTO;
 import com.nageoffer.shortlink.admine.dto.resp.UserRespDTO;
 import com.nageoffer.shortlink.admine.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -81,5 +83,15 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
 
         }
 
+    }
+
+    @Override
+    public void update(UserUpdateReqDTO userUpdateReqDTO) {
+        //TODO 没有实现确认为在线用户
+        LambdaUpdateWrapper<UserDo> updateWrapper = Wrappers.lambdaUpdate(UserDo.class).eq(UserDo::getUsername, userUpdateReqDTO.getUsername());
+        int update = baseMapper.update(BeanUtil.toBean(userUpdateReqDTO, UserDo.class), updateWrapper);
+        if (update <= 0) {
+            throw new ClientException(UserErrorCodeEnum.USER_UPDATE_ERROR);
+        }
     }
 }

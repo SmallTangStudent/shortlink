@@ -5,6 +5,7 @@ import cn.hutool.core.bean.BeanUtil;
 import com.nageoffer.shortlink.admine.common.convention.result.Result;
 import com.nageoffer.shortlink.admine.common.convention.result.Results;
 import com.nageoffer.shortlink.admine.dto.req.UserReqDTO;
+import com.nageoffer.shortlink.admine.dto.req.UserUpdateReqDTO;
 import com.nageoffer.shortlink.admine.dto.resp.UserActualRespDTO;
 import com.nageoffer.shortlink.admine.dto.resp.UserRespDTO;
 import com.nageoffer.shortlink.admine.service.UserService;
@@ -25,7 +26,7 @@ public class userController {
     /**
      * 提供用户名获取用户信息
      */
-    @GetMapping("/api/shortlink/v1/user/{username}")
+    @GetMapping("/api/short-link/v1/user/{username}")
     public Result<UserRespDTO> getUserByUsername(@PathVariable("username") String username) {
         UserRespDTO respDTO = userService.getUserByUsername(username);
             return Results.success(respDTO);
@@ -33,7 +34,7 @@ public class userController {
     /**
      * 提供用户名获取用户无脱敏信息
      */
-    @GetMapping("/api/shortlink/v1/actual/user/{username}")
+    @GetMapping("/api/short-link/v1/actual/user/{username}")
     public Result<UserActualRespDTO> getUserActualByUsername(@PathVariable("username") String username) {
         UserRespDTO respDTO = userService.getUserByUsername(username);
         return Results.success(BeanUtil.toBean(respDTO,UserActualRespDTO.class) );
@@ -41,7 +42,7 @@ public class userController {
     /**
      * 判断用户名是否存在
      */
-    @GetMapping("/api/shortlink/v1/user/has-username")
+    @GetMapping("/api/short-link/v1/user/has-username")
     public Result<Boolean> hasUserName(@RequestParam("username") String username){
         Boolean hasUserName = userService.hasUserName(username);
         return Results.success(hasUserName);
@@ -49,9 +50,17 @@ public class userController {
     /**
      * 添加用户
      */
-    @PostMapping("/api/shortlink/v1/user")
+    @PostMapping("/api/short-link/v1/user")
     public Result<Void> register(@RequestBody UserReqDTO userReqDTO) {
         userService.register(userReqDTO);
+        return Results.success();
+    }
+    /**
+     * 更新用户信息
+     */
+    @PutMapping("/api/short-link/v1/user")
+    public Result<Void>update(@RequestBody UserUpdateReqDTO userUpdateReqDTO) {
+        userService.update(userUpdateReqDTO);
         return Results.success();
     }
 }
