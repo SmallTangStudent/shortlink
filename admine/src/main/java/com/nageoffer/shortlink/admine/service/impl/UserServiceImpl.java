@@ -162,5 +162,6 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
             throw new ClientException(UserErrorCodeEnum.USER_NOT_LOGIN);
         }
         stringRedisTemplate.opsForHash().delete("login_" + username, token);
+
     }
 }
