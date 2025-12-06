@@ -9,4 +9,5 @@ import com.nageoffer.shortlink.admine.dao.entity.GroupDo;
  * @Author 唐晓聪
  */
 public interface GroupService extends IService<GroupDo> {
+void saveGroup(String groupname);
 }
