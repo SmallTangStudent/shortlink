@@ -13,7 +13,8 @@ public enum UserErrorCodeEnum implements IErrorCode {
     USER_EXIST("B000202","用户记录已存在"),
     USER_SAVE_ERROR("B000203","用户添加失败"),
     USER_UPDATE_ERROR("B000203","用户信息更新失败"),
-    USER_LOGINED("B000204","用户已登录");
+    USER_LOGINED("B000204","用户已登录"),
+    USER_NOT_LOGIN("B000205","用户未登录")  ;
     private final String code;
 
     private final String message;

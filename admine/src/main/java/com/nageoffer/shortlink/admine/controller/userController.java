@@ -78,4 +78,9 @@ public class userController {
         Boolean checkLogin = userService.checklogin(name,token);
         return Results.success(checkLogin);
     }
+    @DeleteMapping("/api/short-link/v1/user/logout")
+    public Result<Void>loginout(@RequestParam("username") String username, @RequestParam("token") String token) {
+        userService.loginout(username,token);
+        return Results.success();
+    }
 }

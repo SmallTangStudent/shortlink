@@ -153,4 +153,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
         //检查是否登录---检查redis是否还存储啊token(key)
        return   stringRedisTemplate.opsForHash().get("login_"+name,token)!=null;
     }
+
+    @Override
+    public void loginout(String username, String token) {
+        //退出登录----删除redis中的数据就可以
+        Object o = stringRedisTemplate.opsForHash().get("login_" + username, token);
+        if (o == null) {
+            throw new ClientException(UserErrorCodeEnum.USER_NOT_LOGIN);
+        }
+        stringRedisTemplate.opsForHash().delete("login_" + username, token);
+    }
 }

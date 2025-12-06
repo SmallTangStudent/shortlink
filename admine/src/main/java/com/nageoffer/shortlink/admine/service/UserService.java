@@ -25,4 +25,5 @@ public interface UserService extends IService<UserDo> {
     void update(UserUpdateReqDTO userUpdateReqDTO);
     UserLoginRespDTO login(UserLoginReqDTO userLoginReqDTO);
     Boolean checklogin(String name,String token);
+    void loginout(String username,String token);
 }
