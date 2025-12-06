@@ -4,9 +4,11 @@ package com.nageoffer.shortlink.admine.controller;
 import cn.hutool.core.bean.BeanUtil;
 import com.nageoffer.shortlink.admine.common.convention.result.Result;
 import com.nageoffer.shortlink.admine.common.convention.result.Results;
+import com.nageoffer.shortlink.admine.dto.req.UserLoginReqDTO;
 import com.nageoffer.shortlink.admine.dto.req.UserReqDTO;
 import com.nageoffer.shortlink.admine.dto.req.UserUpdateReqDTO;
 import com.nageoffer.shortlink.admine.dto.resp.UserActualRespDTO;
+import com.nageoffer.shortlink.admine.dto.resp.UserLoginRespDTO;
 import com.nageoffer.shortlink.admine.dto.resp.UserRespDTO;
 import com.nageoffer.shortlink.admine.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -62,5 +64,18 @@ public class userController {
     public Result<Void>update(@RequestBody UserUpdateReqDTO userUpdateReqDTO) {
         userService.update(userUpdateReqDTO);
         return Results.success();
+    }
+    /**
+     * 用户登录
+     */
+    @GetMapping("/api/short-link/v1/user")
+    public Result<UserLoginRespDTO> login(@RequestBody UserLoginReqDTO userLoginReqDTO) {
+        UserLoginRespDTO loginRespDTO = userService.login(userLoginReqDTO);
+        return Results.success(loginRespDTO);
+    }
+    @GetMapping("/api/short-link/v1/user/check-login")
+    public Result<Boolean> checklogin(@RequestParam("token") String token,@RequestParam("username")String name) {
+        Boolean checkLogin = userService.checklogin(name,token);
+        return Results.success(checkLogin);
     }
 }

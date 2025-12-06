@@ -2,6 +2,8 @@ package com.nageoffer.shortlink.admine.service.impl;
 
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.lang.UUID;
+import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -11,8 +13,10 @@ import com.nageoffer.shortlink.admine.common.convention.exception.ClientExceptio
 import com.nageoffer.shortlink.admine.common.enums.UserErrorCodeEnum;
 import com.nageoffer.shortlink.admine.dao.entity.UserDo;
 import com.nageoffer.shortlink.admine.dao.mapper.UserMapper;
+import com.nageoffer.shortlink.admine.dto.req.UserLoginReqDTO;
 import com.nageoffer.shortlink.admine.dto.req.UserReqDTO;
 import com.nageoffer.shortlink.admine.dto.req.UserUpdateReqDTO;
+import com.nageoffer.shortlink.admine.dto.resp.UserLoginRespDTO;
 import com.nageoffer.shortlink.admine.dto.resp.UserRespDTO;
 import com.nageoffer.shortlink.admine.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +24,10 @@ import org.redisson.api.RBloomFilter;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.BeanUtils;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+
+import java.util.concurrent.TimeUnit;
 
 /**
  * @Date 2025/12/3 20:16
@@ -30,8 +37,10 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements UserService {
 
-    private  final RBloomFilter<String> userRegisterCachePenetrationBloomFilter;
+    private final RBloomFilter<String> userRegisterCachePenetrationBloomFilter;
     private final RedissonClient redissonClient;
+    private final StringRedisTemplate stringRedisTemplate;
+
     //使用redision中的分布式锁来防止大量用户同时注入相同的用户名(上锁就只能一个人注入数据库，其他人只能返回失败)
     @Override
     public UserRespDTO getUserByUsername(String username) {
@@ -39,10 +48,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
         LambdaQueryWrapper<UserDo> wrapper = Wrappers.lambdaQuery(UserDo.class).eq(UserDo::getUsername, username);
         UserDo userDo = baseMapper.selectOne(wrapper);
         if (userDo == null) {
-             throw new ClientException(UserErrorCodeEnum.USER_NULL);
+            throw new ClientException(UserErrorCodeEnum.USER_NULL);
         }
         UserRespDTO result = new UserRespDTO();
-        BeanUtils.copyProperties(userDo,result); // 此方法需要判空才可以，否则会报错
+        BeanUtils.copyProperties(userDo, result); // 此方法需要判空才可以，否则会报错
         return result;
     }
 
@@ -51,18 +60,18 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
 //        LambdaQueryWrapper<UserDo> eq = Wrappers.lambdaQuery(UserDo.class).eq(UserDo::getUsername, username);
 //        UserDo userDo = baseMapper.selectOne(eq);
 //        return userDo == null;//为空则不存在 返回为真
-    return ! userRegisterCachePenetrationBloomFilter.contains(username);//布隆过滤器,只有在注册功能才可以使用,进行注入布隆过滤器中
+        return !userRegisterCachePenetrationBloomFilter.contains(username);//布隆过滤器,只有在注册功能才可以使用,进行注入布隆过滤器中
     }
 
     @Override
     public void register(UserReqDTO userReqDTO) {
         if (!hasUserName(userReqDTO.getUsername())) {
 //            System.out.println("抛异常了");
-            throw  new ClientException(UserErrorCodeEnum.USER_NAME_EXIST);
+            throw new ClientException(UserErrorCodeEnum.USER_NAME_EXIST);
         }
         RLock lock = redissonClient.getLock(RedisCacheConstant.LOCK_USER_REGISTER_KEY + userReqDTO.getUsername());
         try {//使用try是为了释放锁
-            if (lock.tryLock()){//开锁
+            if (lock.tryLock()) {//开锁
                 /**
                  * trylock：
                  * 立即尝试获取锁，如果锁当前是空闲的 → 获取成功，返回true；
@@ -77,8 +86,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
                 return;
             }
             throw new ClientException(UserErrorCodeEnum.USER_NAME_EXIST);
-        }
-        finally {
+        } finally {
             lock.unlock();
 
         }
@@ -93,5 +101,56 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
         if (update <= 0) {
             throw new ClientException(UserErrorCodeEnum.USER_UPDATE_ERROR);
         }
+    }
+
+    /**
+     * 用户登录
+     *
+     * @param userLoginReqDTO
+     * @return
+     */
+    public UserLoginRespDTO login(UserLoginReqDTO userLoginReqDTO) {
+        //登录功能其实就是查询操作
+        LambdaQueryWrapper<UserDo> wrapper = Wrappers.lambdaQuery(UserDo.class)
+                .eq(UserDo::getUsername, userLoginReqDTO.getUsername())
+                .eq(UserDo::getPassword, userLoginReqDTO.getPassword())
+                .eq(UserDo::getDelFlag, "0");
+        UserDo userDo = baseMapper.selectOne(wrapper);
+        if (userDo == null) {
+            throw new ClientException(UserErrorCodeEnum.USER_NULL);
+        }
+        if (stringRedisTemplate.hasKey("login_"+userLoginReqDTO.getUsername())) {
+            throw new ClientException(UserErrorCodeEnum.USER_LOGINED);
+        }
+        String uuid = UUID.randomUUID().toString();
+        //JSON.toJSONString(uuid)是用户信息
+     //   stringRedisTemplate.opsForValue().set(uuid, JSON.toJSONString(uuid), 30, TimeUnit.MINUTES);
+        /**
+         * 有BUG就是可以重复登录的----解决
+         * rdis中的hash结构
+         * Hash
+         * Key:login_用户名
+         * Value:
+         * Key:token(标识)
+         * Value:JSON字符串(用户信息)
+         */
+//下边无法设置有效时间
+        stringRedisTemplate.opsForHash().put("login_"+userLoginReqDTO.getUsername(),uuid,JSON.toJSONString(uuid));
+//需要特定的函数设置有效时间
+        stringRedisTemplate.expire("login_"+userLoginReqDTO.getUsername(),30, TimeUnit.MINUTES);
+        return new UserLoginRespDTO(uuid);//返回token
+    }
+
+    /**
+     * 判断是否已登陆
+     *
+     * @param token
+     * @return
+     */
+
+    @Override
+    public Boolean checklogin(String name,String token) {
+        //检查是否登录---检查redis是否还存储啊token(key)
+       return   stringRedisTemplate.opsForHash().get("login_"+name,token)!=null;
     }
 }

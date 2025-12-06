@@ -26,5 +26,6 @@ public class MyMetaObjectHandler implements MetaObjectHandler {
     @Override
     public void updateFill(MetaObject metaObject) {
         this.strictUpdateFill(metaObject, "updateTime", Date.class, DateTime.now());
+        this.strictUpdateFill(metaObject, "delFlag", ()->0,Integer.class);
     }
 }
