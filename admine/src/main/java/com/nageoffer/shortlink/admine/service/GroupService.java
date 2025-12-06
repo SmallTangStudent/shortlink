@@ -3,11 +3,22 @@ package com.nageoffer.shortlink.admine.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.nageoffer.shortlink.admine.dao.entity.GroupDo;
+import com.nageoffer.shortlink.admine.dto.resp.ShortLinkGroupRespDTO;
+
+import java.util.List;
 
 /**
  * @Date 2025/12/6 17:24
  * @Author 唐晓聪
  */
 public interface GroupService extends IService<GroupDo> {
-void saveGroup(String groupname);
+    /**
+     * 新增分组
+     * @param groupname
+     */
+    void saveGroup(String groupname);
+/**
+ * 查询分组列表
+ */
+ List<ShortLinkGroupRespDTO> getGroups();
 }
