@@ -67,6 +67,7 @@ public class UserTransmitFilter implements Filter {
                 UserInfoDTO userInfoDTO = JSON.parseObject(userInfoJSONStr.toString(), UserInfoDTO.class);
                 UserContext.setUser(userInfoDTO);//传入上下文
             }
+
         }
         try {
             filterChain.doFilter(servletRequest, servletResponse);
