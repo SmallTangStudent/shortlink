@@ -50,4 +50,12 @@ public Result<List<ShortLinkGroupRespDTO>> getGroups() {
     groupService.UpdateGroup(shortLinkGroupUpdateReqDTO);
     return Results.success();
 }
+/**
+ * 删除用户分组
+ */
+@DeleteMapping("/api/short-link/v1/group")
+    public Result<Void> deleteGroup(@RequestParam String gid) {
+    groupService.deleteGroup(gid);
+    return Results.success();
+    }
 }

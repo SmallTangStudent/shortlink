@@ -15,15 +15,24 @@ import java.util.List;
 public interface GroupService extends IService<GroupDo> {
     /**
      * 新增分组
+     *
      * @param groupname
      */
     void saveGroup(String groupname);
-/**
- * 查询分组列表
- */
- List<ShortLinkGroupRespDTO> getGroups();
+
+    /**
+     * 查询分组列表
+     */
+    List<ShortLinkGroupRespDTO> getGroups();
+
     /**
      * 修改分组名称
      */
     void UpdateGroup(ShortLinkGroupUpdateReqDTO groupupdatereqdto);
+
+    /**
+     * 删除分组
+     */
+    void deleteGroup(String gid);
+
 }

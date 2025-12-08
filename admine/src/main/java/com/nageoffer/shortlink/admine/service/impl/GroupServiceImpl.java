@@ -66,6 +66,18 @@ public class GroupServiceImpl extends ServiceImpl<GroupMapper, GroupDo> implemen
         baseMapper.update(groupDo, wrapper);
     }
 
+    @Override
+    public void deleteGroup(String gid) {
+        LambdaUpdateWrapper<GroupDo> wrapper = Wrappers.lambdaUpdate(GroupDo.class)
+                .eq(GroupDo::getDelFlag, 0)
+                .eq(GroupDo::getUsername, UserContext.getUsername())
+                .eq(GroupDo::getGid, gid);
+        GroupDo groupDo = new GroupDo();
+        groupDo.setGid(gid);
+        groupDo.setDelFlag(1);//设置为不可用
+        baseMapper.update(groupDo, wrapper);
+    }
+
     public boolean hasgid(String gid) {
         //判断gid是否已经存在
         LambdaQueryWrapper<GroupDo> wrapper = Wrappers.lambdaQuery(GroupDo.class)
