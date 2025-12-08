@@ -4,6 +4,7 @@ package com.nageoffer.shortlink.admine.controller;
 import com.nageoffer.shortlink.admine.common.convention.result.Result;
 import com.nageoffer.shortlink.admine.common.convention.result.Results;
 import com.nageoffer.shortlink.admine.dto.req.ShortLinkGroupSaveReqDTO;
+import com.nageoffer.shortlink.admine.dto.req.ShortLinkGroupSortReqDTO;
 import com.nageoffer.shortlink.admine.dto.req.ShortLinkGroupUpdateReqDTO;
 import com.nageoffer.shortlink.admine.dto.resp.ShortLinkGroupRespDTO;
 import com.nageoffer.shortlink.admine.service.GroupService;
@@ -57,5 +58,13 @@ public Result<List<ShortLinkGroupRespDTO>> getGroups() {
     public Result<Void> deleteGroup(@RequestParam String gid) {
     groupService.deleteGroup(gid);
     return Results.success();
+    }
+    /**
+     * 分组排序
+     */
+    @PutMapping("/api/short-link/v1/group/sort")
+    public Result<Void> updateGroup(@RequestBody List<ShortLinkGroupSortReqDTO> groupupdatereqdtos) {
+        groupService.sortOrderGroup(groupupdatereqdtos);
+      return   Results.success();
     }
 }

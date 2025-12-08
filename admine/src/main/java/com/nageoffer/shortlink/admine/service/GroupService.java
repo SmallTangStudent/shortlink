@@ -3,6 +3,7 @@ package com.nageoffer.shortlink.admine.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.nageoffer.shortlink.admine.dao.entity.GroupDo;
+import com.nageoffer.shortlink.admine.dto.req.ShortLinkGroupSortReqDTO;
 import com.nageoffer.shortlink.admine.dto.req.ShortLinkGroupUpdateReqDTO;
 import com.nageoffer.shortlink.admine.dto.resp.ShortLinkGroupRespDTO;
 
@@ -35,4 +36,8 @@ public interface GroupService extends IService<GroupDo> {
      */
     void deleteGroup(String gid);
 
+    /**
+     * 排序分组列表
+     */
+    void sortOrderGroup(List<ShortLinkGroupSortReqDTO> groupupdatereqdtos);
 }

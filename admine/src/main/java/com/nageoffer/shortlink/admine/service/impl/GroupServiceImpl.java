@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.nageoffer.shortlink.admine.common.biz.user.UserContext;
 import com.nageoffer.shortlink.admine.dao.entity.GroupDo;
 import com.nageoffer.shortlink.admine.dao.mapper.GroupMapper;
+import com.nageoffer.shortlink.admine.dto.req.ShortLinkGroupSortReqDTO;
 import com.nageoffer.shortlink.admine.dto.req.ShortLinkGroupUpdateReqDTO;
 import com.nageoffer.shortlink.admine.dto.resp.ShortLinkGroupRespDTO;
 import com.nageoffer.shortlink.admine.service.GroupService;
@@ -76,6 +77,25 @@ public class GroupServiceImpl extends ServiceImpl<GroupMapper, GroupDo> implemen
         groupDo.setGid(gid);
         groupDo.setDelFlag(1);//设置为不可用
         baseMapper.update(groupDo, wrapper);
+    }
+
+    @Override
+    /**
+     * 前端设置好sortorder传过来就是排好序的（拖拉拽）  我们只负责更新
+     */
+    public void sortOrderGroup(List<ShortLinkGroupSortReqDTO> groupupdatereqdtos) {
+       groupupdatereqdtos.forEach(item -> {
+           //用来封装要更新的数据
+           GroupDo groupDo = new GroupDo();
+           groupDo.setSortOrder(item.getSortOrder());
+           //where的条件
+           LambdaUpdateWrapper<GroupDo> wrapper = Wrappers.lambdaUpdate(GroupDo.class)
+                   .eq(GroupDo::getGid, item.getGid())
+                   .eq(GroupDo::getUsername, UserContext.getUsername())
+                   .eq(GroupDo::getDelFlag, 0);
+           //更新数据
+           baseMapper.update(groupDo, wrapper);
+       });
     }
 
     public boolean hasgid(String gid) {
