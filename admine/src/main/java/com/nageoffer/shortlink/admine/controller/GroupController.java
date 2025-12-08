@@ -4,13 +4,11 @@ package com.nageoffer.shortlink.admine.controller;
 import com.nageoffer.shortlink.admine.common.convention.result.Result;
 import com.nageoffer.shortlink.admine.common.convention.result.Results;
 import com.nageoffer.shortlink.admine.dto.req.ShortLinkGroupSaveReqDTO;
+import com.nageoffer.shortlink.admine.dto.req.ShortLinkGroupUpdateReqDTO;
 import com.nageoffer.shortlink.admine.dto.resp.ShortLinkGroupRespDTO;
 import com.nageoffer.shortlink.admine.service.GroupService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -43,5 +41,13 @@ public class GroupController {
 public Result<List<ShortLinkGroupRespDTO>> getGroups() {
     List<ShortLinkGroupRespDTO> groups = groupService.getGroups();
     return Results.success(groups);
+}
+/**
+ * 修改用户分组名
+ */
+@PutMapping("/api/short-link/v1/group")
+ public Result<Void> UpdateGroup(@RequestBody ShortLinkGroupUpdateReqDTO shortLinkGroupUpdateReqDTO) {
+    groupService.UpdateGroup(shortLinkGroupUpdateReqDTO);
+    return Results.success();
 }
 }

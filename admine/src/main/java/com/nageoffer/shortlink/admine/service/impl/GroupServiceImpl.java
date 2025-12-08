@@ -3,11 +3,13 @@ package com.nageoffer.shortlink.admine.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.nageoffer.shortlink.admine.common.biz.user.UserContext;
 import com.nageoffer.shortlink.admine.dao.entity.GroupDo;
 import com.nageoffer.shortlink.admine.dao.mapper.GroupMapper;
+import com.nageoffer.shortlink.admine.dto.req.ShortLinkGroupUpdateReqDTO;
 import com.nageoffer.shortlink.admine.dto.resp.ShortLinkGroupRespDTO;
 import com.nageoffer.shortlink.admine.service.GroupService;
 import com.nageoffer.shortlink.admine.tookit.RandomStringUtil;
@@ -46,6 +48,22 @@ public class GroupServiceImpl extends ServiceImpl<GroupMapper, GroupDo> implemen
                 .orderByDesc(GroupDo::getSortOrder, GroupDo::getUpdateTime);
         List<GroupDo> doList = baseMapper.selectList(wrapper);
         return BeanUtil.copyToList(doList, ShortLinkGroupRespDTO.class);
+    }
+
+
+    /**
+     * 更新分组名
+     * @param groupupdatereqdto
+     */
+    public void UpdateGroup(ShortLinkGroupUpdateReqDTO groupupdatereqdto) {
+        LambdaUpdateWrapper<GroupDo> wrapper = Wrappers.lambdaUpdate(GroupDo.class)
+                .eq(GroupDo::getGid, groupupdatereqdto.getGid())
+                .eq(GroupDo::getUsername, UserContext.getUsername())
+                .eq(GroupDo::getDelFlag, 0);
+        GroupDo groupDo = new GroupDo();
+        groupDo.setGid(groupupdatereqdto.getGid());
+        groupDo.setName(groupupdatereqdto.getName());
+        baseMapper.update(groupDo, wrapper);
     }
 
     public boolean hasgid(String gid) {
