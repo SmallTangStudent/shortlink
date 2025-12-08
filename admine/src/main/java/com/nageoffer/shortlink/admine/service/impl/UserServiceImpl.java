@@ -120,7 +120,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
             throw new ClientException(UserErrorCodeEnum.USER_NULL);
         }
         if (stringRedisTemplate.hasKey("login_"+userLoginReqDTO.getUsername())) {
-            throw new ClientException(UserErrorCodeEnum.USER_LOGINED);
+           // System.out.println("到这了");
+            stringRedisTemplate.delete("login_"+userLoginReqDTO.getUsername());
+           // throw new ClientException(UserErrorCodeEnum.USER_LOGINED);
         }
         String uuid = UUID.randomUUID().toString();
         //JSON.toJSONString(uuid)是用户信息
@@ -135,7 +137,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
          * Value:JSON字符串(用户信息)
          */
 //下边无法设置有效时间
-        stringRedisTemplate.opsForHash().put("login_"+userLoginReqDTO.getUsername(),uuid,JSON.toJSONString(uuid));
+        stringRedisTemplate.opsForHash().put("login_"+userLoginReqDTO.getUsername(),uuid,JSON.toJSONString(userLoginReqDTO));
 //需要特定的函数设置有效时间
         stringRedisTemplate.expire("login_"+userLoginReqDTO.getUsername(),30, TimeUnit.MINUTES);
         return new UserLoginRespDTO(uuid);//返回token
@@ -162,6 +164,5 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
             throw new ClientException(UserErrorCodeEnum.USER_NOT_LOGIN);
         }
         stringRedisTemplate.opsForHash().delete("login_" + username, token);
-
     }
 }

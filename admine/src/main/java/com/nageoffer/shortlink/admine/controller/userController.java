@@ -74,12 +74,12 @@ public class userController {
         return Results.success(loginRespDTO);
     }
     @GetMapping("/api/short-link/v1/user/check-login")
-    public Result<Boolean> checklogin(@RequestParam("token") String token,@RequestParam("username")String name) {
+    public Result<Boolean> checklogin(@RequestHeader("token") String token,@RequestHeader("username")String name) {
         Boolean checkLogin = userService.checklogin(name,token);
         return Results.success(checkLogin);
     }
     @DeleteMapping("/api/short-link/v1/user/logout")
-    public Result<Void>loginout(@RequestParam("username") String username, @RequestParam("token") String token) {
+    public Result<Void>loginout(@RequestHeader("username") String username, @RequestHeader("token") String token) {
         userService.loginout(username,token);
         return Results.success();
     }
