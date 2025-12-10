@@ -29,7 +29,7 @@ public class GroupController {
      * @return
      */
 
-    @PostMapping("/api/short-link/v1/group")
+    @PostMapping("/api/short-link/admine/v1/group")
     //新增不要通过参数传递信息  ---创建一个实体
     public Result<Void> saveGroup(@RequestBody ShortLinkGroupSaveReqDTO shortLinkGroupSaveReqDTO) {
     groupService.saveGroup(shortLinkGroupSaveReqDTO.getName());
@@ -38,7 +38,7 @@ public class GroupController {
 /**
  *  查询用户的短链接分组列表
  */
-@GetMapping("/api/short-link/v1/group")
+@GetMapping("/api/short-link/admine/v1/group")
 public Result<List<ShortLinkGroupRespDTO>> getGroups() {
     List<ShortLinkGroupRespDTO> groups = groupService.getGroups();
     return Results.success(groups);
@@ -46,7 +46,7 @@ public Result<List<ShortLinkGroupRespDTO>> getGroups() {
 /**
  * 修改用户分组名
  */
-@PutMapping("/api/short-link/v1/group")
+@PutMapping("/api/short-link/admine/v1/group")
  public Result<Void> UpdateGroup(@RequestBody ShortLinkGroupUpdateReqDTO shortLinkGroupUpdateReqDTO) {
     groupService.UpdateGroup(shortLinkGroupUpdateReqDTO);
     return Results.success();
@@ -54,7 +54,7 @@ public Result<List<ShortLinkGroupRespDTO>> getGroups() {
 /**
  * 删除用户分组
  */
-@DeleteMapping("/api/short-link/v1/group")
+@DeleteMapping("/api/short-link/admine/v1/group")
     public Result<Void> deleteGroup(@RequestParam String gid) {
     groupService.deleteGroup(gid);
     return Results.success();
@@ -62,7 +62,7 @@ public Result<List<ShortLinkGroupRespDTO>> getGroups() {
     /**
      * 分组排序
      */
-    @PutMapping("/api/short-link/v1/group/sort")
+    @PutMapping("/api/short-link/admine/v1/group/sort")
     public Result<Void> updateGroup(@RequestBody List<ShortLinkGroupSortReqDTO> groupupdatereqdtos) {
         groupService.sortOrderGroup(groupupdatereqdtos);
       return   Results.success();

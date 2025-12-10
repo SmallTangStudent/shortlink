@@ -28,7 +28,7 @@ public class userController {
     /**
      * 提供用户名获取用户信息
      */
-    @GetMapping("/api/short-link/v1/user/{username}")
+    @GetMapping("/api/short-link/admine/v1/user/{username}")
     public Result<UserRespDTO> getUserByUsername(@PathVariable("username") String username) {
         UserRespDTO respDTO = userService.getUserByUsername(username);
             return Results.success(respDTO);
@@ -36,7 +36,7 @@ public class userController {
     /**
      * 提供用户名获取用户无脱敏信息
      */
-    @GetMapping("/api/short-link/v1/actual/user/{username}")
+    @GetMapping("/api/short-link/admine/v1/actual/user/{username}")
     public Result<UserActualRespDTO> getUserActualByUsername(@PathVariable("username") String username) {
         UserRespDTO respDTO = userService.getUserByUsername(username);
         return Results.success(BeanUtil.toBean(respDTO,UserActualRespDTO.class) );
@@ -44,7 +44,7 @@ public class userController {
     /**
      * 判断用户名是否存在
      */
-    @GetMapping("/api/short-link/v1/user/has-username")
+    @GetMapping("/api/short-link/admine/v1/user/has-username")
     public Result<Boolean> hasUserName(@RequestParam("username") String username){
         Boolean hasUserName = userService.hasUserName(username);
         return Results.success(hasUserName);
@@ -52,7 +52,7 @@ public class userController {
     /**
      * 添加用户
      */
-    @PostMapping("/api/short-link/v1/user")
+    @PostMapping("/api/short-link/admine/v1/user")
     public Result<Void> register(@RequestBody UserReqDTO userReqDTO) {
         userService.register(userReqDTO);
         return Results.success();
@@ -60,7 +60,7 @@ public class userController {
     /**
      * 更新用户信息
      */
-    @PutMapping("/api/short-link/v1/user")
+    @PutMapping("/api/short-link/admine/v1/user")
     public Result<Void>update(@RequestBody UserUpdateReqDTO userUpdateReqDTO) {
         userService.update(userUpdateReqDTO);
         return Results.success();
@@ -68,17 +68,17 @@ public class userController {
     /**
      * 用户登录
      */
-    @GetMapping("/api/short-link/v1/user")
+    @GetMapping("/api/short-link/admine/v1/user")
     public Result<UserLoginRespDTO> login(@RequestBody UserLoginReqDTO userLoginReqDTO) {
         UserLoginRespDTO loginRespDTO = userService.login(userLoginReqDTO);
         return Results.success(loginRespDTO);
     }
-    @GetMapping("/api/short-link/v1/user/check-login")
+    @GetMapping("/api/short-link/admine/v1/user/check-login")
     public Result<Boolean> checklogin(@RequestHeader("token") String token,@RequestHeader("username")String name) {
         Boolean checkLogin = userService.checklogin(name,token);
         return Results.success(checkLogin);
     }
-    @DeleteMapping("/api/short-link/v1/user/logout")
+    @DeleteMapping("/api/short-link/admine/v1/user/logout")
     public Result<Void>loginout(@RequestHeader("username") String username, @RequestHeader("token") String token) {
         userService.loginout(username,token);
         return Results.success();
