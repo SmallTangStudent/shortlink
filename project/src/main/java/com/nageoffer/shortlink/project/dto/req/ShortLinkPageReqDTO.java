@@ -1,0 +1,16 @@
+package com.nageoffer.shortlink.project.dto.req;
+
+
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.nageoffer.shortlink.project.dao.entity.ShortLinkDO;
+import lombok.Data;
+
+/**
+ * @Date 2025/12/12 15:40
+ * @Author 唐晓聪
+ */
+@Data
+public class ShortLinkPageReqDTO extends Page<ShortLinkDO> {
+    //对某个分组进行分，直接传回
+private String gid;
+}
