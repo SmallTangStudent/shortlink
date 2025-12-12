@@ -70,14 +70,15 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
     }
     @SneakyThrows
     public String generateSuffix(ShortLinkCreateReqDTO shortLinkCreateReqDTO)  {
-        String originUrl = shortLinkCreateReqDTO.getOriginUrl();//获取原连接
-        //通过hash
-        String shorturi = HashUtil.hashToBase62(originUrl+System.currentTimeMillis());//这个是有bug的   生成的62进制数是不会变的,所以加上时间进行生成
+        String shorturi;
         int customGenerateCount=0;
+        String originUrl = shortLinkCreateReqDTO.getOriginUrl();//获取原连接
         while (true){
             if (customGenerateCount>10){
                throw new ServiceException("短链接频繁生产,请稍后");
             }
+            //通过hash
+            shorturi = HashUtil.hashToBase62(originUrl+System.currentTimeMillis());//这个是有bug的   生成的62进制数是不会变的,所以加上时间进行生成
             if (!rBloomFilter.contains(shortLinkCreateReqDTO.getDomain() + '/' + shorturi)){
                 break;
             }
