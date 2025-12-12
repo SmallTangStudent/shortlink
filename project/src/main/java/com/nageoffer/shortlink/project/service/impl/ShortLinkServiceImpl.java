@@ -1,0 +1,88 @@
+package com.nageoffer.shortlink.project.service.impl;
+
+
+import cn.hutool.core.bean.BeanUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.google.protobuf.ServiceException;
+import com.nageoffer.shortlink.project.dao.entity.ShortLinkDO;
+import com.nageoffer.shortlink.project.dao.mapper.ShortLinkMapper;
+import com.nageoffer.shortlink.project.dto.req.ShortLinkCreateReqDTO;
+import com.nageoffer.shortlink.project.dto.resp.ShortLinkCreateRespDTO;
+import com.nageoffer.shortlink.project.service.ShortLinkService;
+import com.nageoffer.shortlink.project.toolkit.HashUtil;
+import lombok.RequiredArgsConstructor;
+import lombok.SneakyThrows;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.shardingsphere.readwritesplitting.exception.checker.DuplicateDataSourceException;
+import org.redisson.api.RBloomFilter;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+
+/**
+ * @Date 2025/12/10 20:46
+ * @Author 唐晓聪
+ */
+@Service
+@Slf4j
+@RequiredArgsConstructor
+public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLinkDO> implements ShortLinkService {
+    private final RBloomFilter<String> rBloomFilter;
+
+    /**
+     * 添加短链接
+     *
+     * @param shortLinkCreateReqDTO
+     * @return
+     */
+    @Override
+    public ShortLinkCreateRespDTO addShortLink(ShortLinkCreateReqDTO shortLinkCreateReqDTO) {
+        //先复制简单的属性
+        ShortLinkDO linkDO = BeanUtil.toBean(shortLinkCreateReqDTO, ShortLinkDO.class);
+        String suffix = generateSuffix(shortLinkCreateReqDTO);//生成短链接--短码
+        String fullshortlink = shortLinkCreateReqDTO.getDomain() + '/' + suffix;
+        linkDO.setShortUri(suffix);
+        linkDO.setFullShortUrl(fullshortlink);//完整短链接
+        try {
+            baseMapper.insert(linkDO);
+        }
+        catch (DuplicateKeyException e) {
+            // 已经误判的短链接如何处理
+            //redis中存在
+            //redis中不存在
+            //查数据库--因为insert爆唯一异常不一定是短链接这一个唯一约束发生了异常,可能是其他唯一约束异常,所以判断数据库
+            LambdaQueryWrapper<ShortLinkDO> wrapper = Wrappers.lambdaQuery(ShortLinkDO.class)
+                    .eq(ShortLinkDO::getFullShortUrl, linkDO.getFullShortUrl());
+            ShortLinkDO selectOne = baseMapper.selectOne(wrapper);
+            if (selectOne != null) {
+                log.warn("短链接:{}重复入库",fullshortlink);//完整短链接有唯一索引进行保（防止高并发进行缓存穿透--时间差)
+                throw new DuplicateDataSourceException(fullshortlink);
+            }
+
+        }
+        rBloomFilter.add(fullshortlink);//布隆过滤器
+        return ShortLinkCreateRespDTO.builder()
+                .fullShortUrl(linkDO.getFullShortUrl())
+                .gid(linkDO.getGid())
+                .originUrl(linkDO.getOriginUrl())
+                .build();
+    }
+    @SneakyThrows
+    public String generateSuffix(ShortLinkCreateReqDTO shortLinkCreateReqDTO)  {
+        String originUrl = shortLinkCreateReqDTO.getOriginUrl();//获取原连接
+        //通过hash
+        String shorturi = HashUtil.hashToBase62(originUrl+System.currentTimeMillis());//这个是有bug的   生成的62进制数是不会变的,所以加上时间进行生成
+        int customGenerateCount=0;
+        while (true){
+            if (customGenerateCount>10){
+               throw new ServiceException("短链接频繁生产,请稍后");
+            }
+            if (!rBloomFilter.contains(shortLinkCreateReqDTO.getDomain() + '/' + shorturi)){
+                break;
+            }
+            customGenerateCount++;
+        }
+        return shorturi;
+    }
+}
