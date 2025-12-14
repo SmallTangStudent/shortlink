@@ -33,9 +33,9 @@ import java.util.Objects;
 public class UserTransmitFilter implements Filter {
     private final StringRedisTemplate stringRedisTemplate;
     private static final List<String> IGNOR_URI = Lists.newArrayList(
-            "/api/short-link/v1/user/login",
+            "/api/short-link/admine/v1/user/login",
             "/api/short-link/v1/user/has-username",
-            "/api/short-link/v1/user"
+            "/api/short-link/admine/v1/user/register"
     );
 
     @SneakyThrows

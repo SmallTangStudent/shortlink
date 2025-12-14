@@ -52,7 +52,7 @@ public class userController {
     /**
      * 添加用户
      */
-    @PostMapping("/api/short-link/admine/v1/user")
+    @PostMapping("/api/short-link/admine/v1/user/register")
     public Result<Void> register(@RequestBody UserReqDTO userReqDTO) {
         userService.register(userReqDTO);
         return Results.success();
@@ -68,7 +68,7 @@ public class userController {
     /**
      * 用户登录
      */
-    @GetMapping("/api/short-link/admine/v1/user")
+    @PostMapping("/api/short-link/admine/v1/user/login")
     public Result<UserLoginRespDTO> login(@RequestBody UserLoginReqDTO userLoginReqDTO) {
         UserLoginRespDTO loginRespDTO = userService.login(userLoginReqDTO);
         return Results.success(loginRespDTO);
