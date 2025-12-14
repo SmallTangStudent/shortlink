@@ -24,6 +24,7 @@ import org.redisson.api.RBloomFilter;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.BeanUtils;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -77,10 +78,15 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
                  * 立即尝试获取锁，如果锁当前是空闲的 → 获取成功，返回true；
                  * 如果锁已被其他线程占用 → 不会阻塞等待，直接返回false。
                  */
-                int save = baseMapper.insert(BeanUtil.toBean(userReqDTO, UserDo.class));
-                if (save <= 0) {
-                    throw new ClientException(UserErrorCodeEnum.USER_SAVE_ERROR);
+                try {
+                    int save = baseMapper.insert(BeanUtil.toBean(userReqDTO, UserDo.class));
+                    if (save <= 0) {
+                        throw new ClientException(UserErrorCodeEnum.USER_SAVE_ERROR);
+                    }
+                }catch (DuplicateKeyException ex){
+                    throw new ClientException(UserErrorCodeEnum.USER_EXIST);
                 }
+
                 //注册成功加入布隆过滤器
                 userRegisterCachePenetrationBloomFilter.add(userReqDTO.getUsername());
                 return;
@@ -119,14 +125,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
         if (userDo == null) {
             throw new ClientException(UserErrorCodeEnum.USER_NULL);
         }
-        if (stringRedisTemplate.hasKey("login_"+userLoginReqDTO.getUsername())) {
-           // System.out.println("到这了");
-            stringRedisTemplate.delete("login_"+userLoginReqDTO.getUsername());
-           // throw new ClientException(UserErrorCodeEnum.USER_LOGINED);
+        if (stringRedisTemplate.hasKey("login_" + userLoginReqDTO.getUsername())) {
+            // System.out.println("到这了");
+            stringRedisTemplate.delete("login_" + userLoginReqDTO.getUsername());
+            // throw new ClientException(UserErrorCodeEnum.USER_LOGINED);
         }
         String uuid = UUID.randomUUID().toString();
         //JSON.toJSONString(uuid)是用户信息
-     //   stringRedisTemplate.opsForValue().set(uuid, JSON.toJSONString(uuid), 30, TimeUnit.MINUTES);
+        //   stringRedisTemplate.opsForValue().set(uuid, JSON.toJSONString(uuid), 30, TimeUnit.MINUTES);
         /**
          * 有BUG就是可以重复登录的----解决
          * rdis中的hash结构
@@ -137,9 +143,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
          * Value:JSON字符串(用户信息)
          */
 //下边无法设置有效时间
-        stringRedisTemplate.opsForHash().put("login_"+userLoginReqDTO.getUsername(),uuid,JSON.toJSONString(userLoginReqDTO));
+        stringRedisTemplate.opsForHash().put("login_" + userLoginReqDTO.getUsername(), uuid, JSON.toJSONString(userLoginReqDTO));
 //需要特定的函数设置有效时间
-        stringRedisTemplate.expire("login_"+userLoginReqDTO.getUsername(),30, TimeUnit.MINUTES);
+        stringRedisTemplate.expire("login_" + userLoginReqDTO.getUsername(), 30, TimeUnit.MINUTES);
         return new UserLoginRespDTO(uuid);//返回token
     }
 
@@ -151,9 +157,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
      */
 
     @Override
-    public Boolean checklogin(String name,String token) {
+    public Boolean checklogin(String name, String token) {
         //检查是否登录---检查redis是否还存储啊token(key)
-       return   stringRedisTemplate.opsForHash().get("login_"+name,token)!=null;
+        return stringRedisTemplate.opsForHash().get("login_" + name, token) != null;
     }
 
     @Override
