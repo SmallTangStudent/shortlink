@@ -91,7 +91,6 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
 
                 //注册成功加入布隆过滤器
                 userRegisterCachePenetrationBloomFilter.add(userReqDTO.getUsername());
-                //TODO创建默认分组
                 groupService.saveGroup("默认分组");
                 return;
             }
