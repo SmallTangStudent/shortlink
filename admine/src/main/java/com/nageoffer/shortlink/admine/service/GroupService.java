@@ -16,10 +16,17 @@ import java.util.List;
 public interface GroupService extends IService<GroupDo> {
     /**
      * 新增分组
-     *
+     *  登录场景
      * @param groupname
      */
     void saveGroup(String groupname);
+
+    /**
+     * 新增分组
+     *  注册场景
+     * @param groupname
+     */
+    void saveGroup(String username,String groupname);
 
     /**
      * 查询分组列表

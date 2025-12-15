@@ -33,15 +33,28 @@ public class GroupServiceImpl extends ServiceImpl<GroupMapper, GroupDo> implemen
     //TODO后续重构为springcloud  feign
     ShortLinkRemoteService shortLinkRemoteService = new ShortLinkRemoteService() {
     };
-    @Override
+
+    /**
+     * 登录场景
+     * @param groupname
+     */
     public void saveGroup(String groupname) {
+        saveGroup(UserContext.getUsername(),groupname);
+    }
+
+    /**
+     * 注册场景
+     * @param username
+     * @param groupname
+     */
+    public void saveGroup(String username, String groupname) {
         String gid;
         do {
             gid = RandomStringUtil.generate6DigitRandomString();
-        } while (hasgid(gid));//为true就继续生成
+        } while (hasgid(username,gid));//为true就继续生成
         GroupDo groupDo = GroupDo.builder().gid(gid)
                 .name(groupname)
-                .username(UserContext.getUsername())
+                .username(username)
                 .sortOrder(0)
                 .build();
         baseMapper.insert(groupDo);
@@ -113,12 +126,12 @@ public class GroupServiceImpl extends ServiceImpl<GroupMapper, GroupDo> implemen
        });
     }
 
-    public boolean hasgid(String gid) {
+    public boolean hasgid(String username,String gid) {
         //判断gid是否已经存在
         LambdaQueryWrapper<GroupDo> wrapper = Wrappers.lambdaQuery(GroupDo.class)
                 .eq(GroupDo::getGid, gid)
                 //确保 “同一个用户下的分组 ID（gid）唯一”，不同用户下的 gid 重复是允许的
-                .eq(GroupDo::getUsername, UserContext.getUsername());
+                .eq(GroupDo::getUsername,username);
         Object selectOne = baseMapper.selectOne(wrapper);
         return selectOne != null;
     }
