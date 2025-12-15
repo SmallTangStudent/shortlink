@@ -3,7 +3,7 @@ package com.nageoffer.shortlink.admine.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.nageoffer.shortlink.admine.common.convention.result.Result;
-import com.nageoffer.shortlink.admine.remote.dto.ShortLinkRemoteService;
+import com.nageoffer.shortlink.admine.remote.ShortLinkRemoteService;
 import com.nageoffer.shortlink.admine.remote.dto.req.ShortLinkCreateReqDTO;
 import com.nageoffer.shortlink.admine.remote.dto.req.ShortLinkPageReqDTO;
 import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkCreateRespDTO;

@@ -1,9 +1,7 @@
 package com.nageoffer.shortlink.admine.remote.dto.req;
 
 
-import lombok.AllArgsConstructor;
 import lombok.Data;
-import lombok.NoArgsConstructor;
 
 import java.util.Date;
 
@@ -12,10 +10,9 @@ import java.util.Date;
  * @Author 唐晓聪
  */
 @Data
-@AllArgsConstructor
-@NoArgsConstructor
+//@AllArgsConstructor
+//@NoArgsConstructor
 public class ShortLinkCreateReqDTO {
-
     /**
      * 域名
      */

@@ -3,6 +3,7 @@ package com.nageoffer.shortlink.project.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -12,6 +13,7 @@ import com.nageoffer.shortlink.project.dao.mapper.ShortLinkMapper;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkCreateReqDTO;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkPageReqDTO;
 import com.nageoffer.shortlink.project.dto.resp.ShortLinkCreateRespDTO;
+import com.nageoffer.shortlink.project.dto.resp.ShortLinkGroupCountQueryRespDTO;
 import com.nageoffer.shortlink.project.dto.resp.ShortLinkPageRespDTO;
 import com.nageoffer.shortlink.project.service.ShortLinkService;
 import com.nageoffer.shortlink.project.toolkit.HashUtil;
@@ -22,6 +24,9 @@ import org.apache.shardingsphere.readwritesplitting.exception.checker.DuplicateD
 import org.redisson.api.RBloomFilter;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Map;
 
 /**
  * @Date 2025/12/10 20:46
@@ -47,6 +52,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         String fullshortlink = shortLinkCreateReqDTO.getDomain() + '/' + suffix;
         linkDO.setShortUri(suffix);
         linkDO.setFullShortUrl(fullshortlink);//完整短链接
+        linkDO.setEnableStatus(0);
         try {
             baseMapper.insert(linkDO);
         }
@@ -68,6 +74,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         return ShortLinkCreateRespDTO.builder()
                 .fullShortUrl(linkDO.getFullShortUrl())
                 .gid(linkDO.getGid())
+
                 .originUrl(linkDO.getOriginUrl())
                 .build();
     }
@@ -84,6 +91,21 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
 return resultpage.convert(each->BeanUtil.toBean(each, ShortLinkPageRespDTO.class));
 
 
+    }
+
+    /**
+     * 查询分组内短链接数量
+     * @param requestparm
+     * @return
+     */
+    public List<ShortLinkGroupCountQueryRespDTO> listGroupShortLinkCount(List<String> requestparm) {
+        QueryWrapper<ShortLinkDO> queryWrapper = Wrappers.query(new ShortLinkDO())
+                .select("gid as gid,count(*) as shortLinkCount")
+                .eq("enable_status", 0)
+                .in("gid", requestparm)
+                .groupBy("gid");
+        List<Map<String, Object>> maps = baseMapper.selectMaps(queryWrapper);
+        return BeanUtil.copyToList(maps, ShortLinkGroupCountQueryRespDTO.class);
     }
 
     @SneakyThrows
