@@ -9,9 +9,11 @@ import com.nageoffer.shortlink.admine.common.convention.result.Result;
 import com.nageoffer.shortlink.admine.remote.dto.req.ShortLinkCreateReqDTO;
 import com.nageoffer.shortlink.admine.remote.dto.req.ShortLinkPageReqDTO;
 import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkCreateRespDTO;
+import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkGroupCountQueryRespDTO;
 import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkPageRespDTO;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -43,6 +45,15 @@ public interface ShortLinkRemoteService {
         requestMap.put("current", shortLinkPageReqDTO.getCurrent());
         requestMap.put("size", shortLinkPageReqDTO.getSize());
         String resultPageStr = HttpUtil.get("http://127.0.0.1:8001/api/short-link/v1/page", requestMap);
+        return JSON.parseObject(resultPageStr, new TypeReference<>(){});
+    }
+    /**
+     * 统计分组内的短链接数量
+     */
+    default Result<List<ShortLinkGroupCountQueryRespDTO>> listGroupShortLinkCount(List<String> requestParam) {
+        Map<String, Object> requestMap = new HashMap<>();
+        requestMap.put("requestParam", requestParam);
+        String resultPageStr = HttpUtil.get("http://127.0.0.1:8001/api/short-link/v1/count", requestMap);
         return JSON.parseObject(resultPageStr, new TypeReference<>(){});
     }
 }

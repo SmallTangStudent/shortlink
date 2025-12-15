@@ -7,16 +7,21 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.nageoffer.shortlink.admine.common.biz.user.UserContext;
+import com.nageoffer.shortlink.admine.common.convention.result.Result;
 import com.nageoffer.shortlink.admine.dao.entity.GroupDo;
 import com.nageoffer.shortlink.admine.dao.mapper.GroupMapper;
 import com.nageoffer.shortlink.admine.dto.req.ShortLinkGroupSortReqDTO;
 import com.nageoffer.shortlink.admine.dto.req.ShortLinkGroupUpdateReqDTO;
 import com.nageoffer.shortlink.admine.dto.resp.ShortLinkGroupRespDTO;
+import com.nageoffer.shortlink.admine.remote.ShortLinkRemoteService;
+import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkGroupCountQueryRespDTO;
 import com.nageoffer.shortlink.admine.service.GroupService;
 import com.nageoffer.shortlink.admine.tookit.RandomStringUtil;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 /**
  * @Date 2025/12/6 17:24
@@ -25,7 +30,9 @@ import java.util.List;
  */
 @Service
 public class GroupServiceImpl extends ServiceImpl<GroupMapper, GroupDo> implements GroupService {
-
+    //TODO后续重构为springcloud  feign
+    ShortLinkRemoteService shortLinkRemoteService = new ShortLinkRemoteService() {
+    };
     @Override
     public void saveGroup(String groupname) {
         String gid;
@@ -48,7 +55,16 @@ public class GroupServiceImpl extends ServiceImpl<GroupMapper, GroupDo> implemen
                 .eq(GroupDo::getUsername, UserContext.getUsername())
                 .orderByDesc(GroupDo::getSortOrder, GroupDo::getUpdateTime);
         List<GroupDo> doList = baseMapper.selectList(wrapper);
-        return BeanUtil.copyToList(doList, ShortLinkGroupRespDTO.class);
+        //TODO添加返回分组内数量进行包装
+        Result<List<ShortLinkGroupCountQueryRespDTO>> listResult = shortLinkRemoteService.listGroupShortLinkCount(doList.stream().map(GroupDo::getGid).toList());
+        List<ShortLinkGroupRespDTO> shortLinkGroupRespDTOList = BeanUtil.copyToList(doList, ShortLinkGroupRespDTO.class);
+        shortLinkGroupRespDTOList.forEach(each->{
+            Optional<ShortLinkGroupCountQueryRespDTO> first = listResult.getData().stream()
+                    .filter(item -> Objects.equals(item.getGid(), each.getGid()))
+                    .findFirst();
+            first.ifPresent(item->each.setShortLinkCount(first.get().getShortLinkCount()));
+        });
+        return shortLinkGroupRespDTOList;
     }
 
 

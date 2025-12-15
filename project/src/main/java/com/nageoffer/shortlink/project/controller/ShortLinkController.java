@@ -51,7 +51,7 @@ private final ShortLinkService shortLinkService;
      * @return
      */
     @GetMapping("/api/short-link/v1/count")
-    public Result<List<ShortLinkGroupCountQueryRespDTO>> listGroupShortLinkCount(@RequestParam("requestParam")List<String>requestparm) {
-        return Results.success(shortLinkService.listGroupShortLinkCount(requestparm));
+    public Result<List<ShortLinkGroupCountQueryRespDTO>> listGroupShortLinkCount(@RequestParam("requestParam")List<String>requestParam) {
+        return Results.success(shortLinkService.listGroupShortLinkCount(requestParam));
     }
 }
