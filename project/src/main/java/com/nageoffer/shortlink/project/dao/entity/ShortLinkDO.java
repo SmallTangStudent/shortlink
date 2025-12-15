@@ -9,12 +9,18 @@ package com.nageoffer.shortlink.project.dao.entity;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.nageoffer.shortlink.project.common.database.BaseDO;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.util.Date;
 
 @TableName("t_link")
 @Data
+@Builder
+@NoArgsConstructor // 生成public无参构造器
+@AllArgsConstructor // 生成public全参构造器
 public class  ShortLinkDO  extends BaseDO {
 
     /**

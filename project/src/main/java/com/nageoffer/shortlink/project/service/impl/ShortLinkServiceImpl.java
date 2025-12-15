@@ -4,14 +4,18 @@ package com.nageoffer.shortlink.project.service.impl;
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.google.protobuf.ServiceException;
+import com.nageoffer.shortlink.project.common.convention.exception.ClientException;
+import com.nageoffer.shortlink.project.common.enums.VailDateTypeEnum;
 import com.nageoffer.shortlink.project.dao.entity.ShortLinkDO;
 import com.nageoffer.shortlink.project.dao.mapper.ShortLinkMapper;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkCreateReqDTO;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkPageReqDTO;
+import com.nageoffer.shortlink.project.dto.req.ShortLinkUpdateReqDTO;
 import com.nageoffer.shortlink.project.dto.resp.ShortLinkCreateRespDTO;
 import com.nageoffer.shortlink.project.dto.resp.ShortLinkGroupCountQueryRespDTO;
 import com.nageoffer.shortlink.project.dto.resp.ShortLinkPageRespDTO;
@@ -24,9 +28,11 @@ import org.apache.shardingsphere.readwritesplitting.exception.checker.DuplicateD
 import org.redisson.api.RBloomFilter;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * @Date 2025/12/10 20:46
@@ -106,6 +112,61 @@ return resultpage.convert(each->BeanUtil.toBean(each, ShortLinkPageRespDTO.class
                 .groupBy("gid");
         List<Map<String, Object>> maps = baseMapper.selectMaps(queryWrapper);
         return BeanUtil.copyToList(maps, ShortLinkGroupCountQueryRespDTO.class);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void updateShortLink(ShortLinkUpdateReqDTO shortLinkUpdateReqDTO) {
+        //一般是从gid是否改变进行分别处理
+        LambdaQueryWrapper<ShortLinkDO> wrapper = Wrappers.lambdaQuery(ShortLinkDO.class)
+                .eq(ShortLinkDO::getFullShortUrl, shortLinkUpdateReqDTO.getFullShortUrl())
+                .eq(ShortLinkDO::getEnableStatus, 0)
+                .eq(ShortLinkDO::getGid, shortLinkUpdateReqDTO.getOriginGid())
+                .eq(ShortLinkDO::getDelFlag, 0);
+    //上边先查原始的gid是否存在
+        ShortLinkDO selectOne = baseMapper.selectOne(wrapper);
+        if (selectOne == null) {
+            throw new ClientException("短链接记录不存在");
+        }
+        //设置修改的属性---封装好要修改或者添加的实体
+        ShortLinkDO linkDO = ShortLinkDO.builder()
+                .fullShortUrl(selectOne.getFullShortUrl())
+                .domain(selectOne.getDomain())
+                .clickNum(selectOne.getClickNum())
+                .gid(shortLinkUpdateReqDTO.getGid())
+                .shortUri(selectOne.getShortUri())
+                .favicon(selectOne.getFavicon())
+                .createdType(selectOne.getCreatedType())
+                .enableStatus(selectOne.getEnableStatus())
+                .originUrl(shortLinkUpdateReqDTO.getOriginUrl())
+                .describe(shortLinkUpdateReqDTO.getDescribe())
+                .validDate(shortLinkUpdateReqDTO.getValidDate())
+                .validDateType(shortLinkUpdateReqDTO.getValidDateType())
+                .build();
+        //原始gid存在---判断gid是否更改
+       if (Objects.equals(selectOne.getGid(), shortLinkUpdateReqDTO.getGid())) {
+        //新旧gig一样则返回1---修改的其他属性
+           //设置条件
+           LambdaUpdateWrapper<ShortLinkDO> updateWrapper = Wrappers.lambdaUpdate(ShortLinkDO.class)
+                   .eq(ShortLinkDO::getGid, shortLinkUpdateReqDTO.getGid())
+                   .eq(ShortLinkDO::getEnableStatus, 0)
+                   .eq(ShortLinkDO::getDelFlag, 0)
+                   .eq(ShortLinkDO::getFullShortUrl, selectOne.getFullShortUrl())
+                   //set是满足什么条件进行赋值什么---有效期的赋值
+                   .set(Objects.equals(shortLinkUpdateReqDTO.getValidDateType(), VailDateTypeEnum.PERMANENT.getType()), ShortLinkDO::getValidDate, null);
+      baseMapper.update(linkDO, updateWrapper);
+       }
+       else {
+           //新旧的id不一样--进行了id更改  要删除再添加
+           LambdaUpdateWrapper<ShortLinkDO> updateWrapper = Wrappers.lambdaUpdate(ShortLinkDO.class)
+                   .eq(ShortLinkDO::getGid, selectOne.getGid())//使用旧的gid进行修改
+                   .eq(ShortLinkDO::getEnableStatus, 0)
+                   .eq(ShortLinkDO::getDelFlag, 0)
+                   .eq(ShortLinkDO::getFullShortUrl, selectOne.getFullShortUrl());
+           //上述查询进行删除
+           baseMapper.delete(updateWrapper);
+           baseMapper.insert(linkDO);
+       }
     }
 
     @SneakyThrows
