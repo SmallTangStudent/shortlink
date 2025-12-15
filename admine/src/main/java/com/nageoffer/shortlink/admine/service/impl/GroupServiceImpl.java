@@ -55,7 +55,6 @@ public class GroupServiceImpl extends ServiceImpl<GroupMapper, GroupDo> implemen
                 .eq(GroupDo::getUsername, UserContext.getUsername())
                 .orderByDesc(GroupDo::getSortOrder, GroupDo::getUpdateTime);
         List<GroupDo> doList = baseMapper.selectList(wrapper);
-        //TODO添加返回分组内数量进行包装
         Result<List<ShortLinkGroupCountQueryRespDTO>> listResult = shortLinkRemoteService.listGroupShortLinkCount(doList.stream().map(GroupDo::getGid).toList());
         List<ShortLinkGroupRespDTO> shortLinkGroupRespDTOList = BeanUtil.copyToList(doList, ShortLinkGroupRespDTO.class);
         shortLinkGroupRespDTOList.forEach(each->{

@@ -18,6 +18,7 @@ import com.nageoffer.shortlink.admine.dto.req.UserReqDTO;
 import com.nageoffer.shortlink.admine.dto.req.UserUpdateReqDTO;
 import com.nageoffer.shortlink.admine.dto.resp.UserLoginRespDTO;
 import com.nageoffer.shortlink.admine.dto.resp.UserRespDTO;
+import com.nageoffer.shortlink.admine.service.GroupService;
 import com.nageoffer.shortlink.admine.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.redisson.api.RBloomFilter;
@@ -41,6 +42,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
     private final RBloomFilter<String> userRegisterCachePenetrationBloomFilter;
     private final RedissonClient redissonClient;
     private final StringRedisTemplate stringRedisTemplate;
+    private final GroupService  groupService;
 
     //使用redision中的分布式锁来防止大量用户同时注入相同的用户名(上锁就只能一个人注入数据库，其他人只能返回失败)
     @Override
@@ -89,9 +91,12 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
 
                 //注册成功加入布隆过滤器
                 userRegisterCachePenetrationBloomFilter.add(userReqDTO.getUsername());
+                //TODO创建默认分组
+                groupService.saveGroup("默认分组");
                 return;
             }
             throw new ClientException(UserErrorCodeEnum.USER_NAME_EXIST);
+
         } finally {
             lock.unlock();
 
