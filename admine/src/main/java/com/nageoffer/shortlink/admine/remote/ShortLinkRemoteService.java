@@ -1,4 +1,4 @@
-package com.nageoffer.shortlink.admine.remote.dto;
+package com.nageoffer.shortlink.admine.remote;
 
 
 import cn.hutool.http.HttpUtil;
