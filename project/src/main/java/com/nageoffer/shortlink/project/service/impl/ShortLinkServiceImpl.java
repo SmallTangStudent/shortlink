@@ -106,7 +106,12 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                 .orderByDesc(ShortLinkDO::getCreateTime);
 
         IPage<ShortLinkDO> resultpage = baseMapper.selectPage(shortLinkPageReqDTO, wrapper);
-        return resultpage.convert(each -> BeanUtil.toBean(each, ShortLinkPageRespDTO.class));
+        return resultpage.convert(each ->{
+            ShortLinkPageRespDTO result = BeanUtil.toBean(each, ShortLinkPageRespDTO.class);
+           //TODO 暂时默认http
+            result.setDomain("http://"+result.getDomain());
+           return result;
+        });
 
 
     }
