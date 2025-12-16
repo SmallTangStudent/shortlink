@@ -15,6 +15,10 @@ import java.util.Date;
 //@NoArgsConstructor
 public class ShortLinkCreateReqDTO {
     /**
+     * 协议
+     */
+    private String domainProtocol;
+    /**
      * 域名
      */
     private String domain;

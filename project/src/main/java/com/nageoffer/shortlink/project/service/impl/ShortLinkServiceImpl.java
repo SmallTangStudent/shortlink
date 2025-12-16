@@ -12,6 +12,8 @@ import com.google.protobuf.ServiceException;
 import com.nageoffer.shortlink.project.common.convention.exception.ClientException;
 import com.nageoffer.shortlink.project.common.enums.VailDateTypeEnum;
 import com.nageoffer.shortlink.project.dao.entity.ShortLinkDO;
+import com.nageoffer.shortlink.project.dao.entity.ShortLinkGotoDO;
+import com.nageoffer.shortlink.project.dao.mapper.ShortLinkGotoMapper;
 import com.nageoffer.shortlink.project.dao.mapper.ShortLinkMapper;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkCreateReqDTO;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkPageReqDTO;
@@ -21,6 +23,9 @@ import com.nageoffer.shortlink.project.dto.resp.ShortLinkGroupCountQueryRespDTO;
 import com.nageoffer.shortlink.project.dto.resp.ShortLinkPageRespDTO;
 import com.nageoffer.shortlink.project.service.ShortLinkService;
 import com.nageoffer.shortlink.project.toolkit.HashUtil;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
@@ -43,6 +48,9 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLinkDO> implements ShortLinkService {
     private final RBloomFilter<String> rBloomFilter;
+    private final ShortLinkMapper shortLinkMapper;
+    private final ShortLinkGotoMapper shortLinkGotoMapper;
+
 
     /**
      * 添加短链接
@@ -59,10 +67,13 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         linkDO.setShortUri(suffix);
         linkDO.setFullShortUrl(fullshortlink);//完整短链接
         linkDO.setEnableStatus(0);
+        ShortLinkGotoDO linkGotoDO = ShortLinkGotoDO.builder()
+                .fullShortUrl(fullshortlink)
+                .gid(linkDO.getGid())
+                .build();
         try {
             baseMapper.insert(linkDO);
-        }
-        catch (DuplicateKeyException e) {
+        } catch (DuplicateKeyException e) {
             // 已经误判的短链接如何处理
             //redis中存在
             //redis中不存在
@@ -71,16 +82,16 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                     .eq(ShortLinkDO::getFullShortUrl, linkDO.getFullShortUrl());
             ShortLinkDO selectOne = baseMapper.selectOne(wrapper);
             if (selectOne != null) {
-                log.warn("短链接:{}重复入库",fullshortlink);//完整短链接有唯一索引进行保（防止高并发进行缓存穿透--时间差)
+                log.warn("短链接:{}重复入库", fullshortlink);//完整短链接有唯一索引进行保（防止高并发进行缓存穿透--时间差)
                 throw new DuplicateDataSourceException(fullshortlink);
             }
-
         }
         rBloomFilter.add(fullshortlink);//布隆过滤器
+        //添加到link_goto的表中---以fullshortlink为分片键
+        shortLinkGotoMapper.insert(linkGotoDO);
         return ShortLinkCreateRespDTO.builder()
-                .fullShortUrl(linkDO.getFullShortUrl())
+                .fullShortUrl(shortLinkCreateReqDTO.getDomainProtocol()+linkDO.getFullShortUrl())
                 .gid(linkDO.getGid())
-
                 .originUrl(linkDO.getOriginUrl())
                 .build();
     }
@@ -93,14 +104,15 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                 .eq(ShortLinkDO::getDelFlag, 0)
                 .orderByDesc(ShortLinkDO::getCreateTime);
 
-      IPage<ShortLinkDO> resultpage = baseMapper.selectPage(shortLinkPageReqDTO, wrapper);
-return resultpage.convert(each->BeanUtil.toBean(each, ShortLinkPageRespDTO.class));
+        IPage<ShortLinkDO> resultpage = baseMapper.selectPage(shortLinkPageReqDTO, wrapper);
+        return resultpage.convert(each -> BeanUtil.toBean(each, ShortLinkPageRespDTO.class));
 
 
     }
 
     /**
      * 查询分组内短链接数量
+     *
      * @param requestparm
      * @return
      */
@@ -123,7 +135,7 @@ return resultpage.convert(each->BeanUtil.toBean(each, ShortLinkPageRespDTO.class
                 .eq(ShortLinkDO::getEnableStatus, 0)
                 .eq(ShortLinkDO::getGid, shortLinkUpdateReqDTO.getOriginGid())
                 .eq(ShortLinkDO::getDelFlag, 0);
-    //上边先查原始的gid是否存在
+        //上边先查原始的gid是否存在
         ShortLinkDO selectOne = baseMapper.selectOne(wrapper);
         if (selectOne == null) {
             throw new ClientException("短链接记录不存在");
@@ -144,43 +156,83 @@ return resultpage.convert(each->BeanUtil.toBean(each, ShortLinkPageRespDTO.class
                 .validDateType(shortLinkUpdateReqDTO.getValidDateType())
                 .build();
         //原始gid存在---判断gid是否更改
-       if (Objects.equals(selectOne.getGid(), shortLinkUpdateReqDTO.getGid())) {
-        //新旧gig一样则返回1---修改的其他属性
-           //设置条件
-           LambdaUpdateWrapper<ShortLinkDO> updateWrapper = Wrappers.lambdaUpdate(ShortLinkDO.class)
-                   .eq(ShortLinkDO::getGid, shortLinkUpdateReqDTO.getGid())
-                   .eq(ShortLinkDO::getEnableStatus, 0)
-                   .eq(ShortLinkDO::getDelFlag, 0)
-                   .eq(ShortLinkDO::getFullShortUrl, selectOne.getFullShortUrl())
-                   //set是满足什么条件进行赋值什么---有效期的赋值
-                   .set(Objects.equals(shortLinkUpdateReqDTO.getValidDateType(), VailDateTypeEnum.PERMANENT.getType()), ShortLinkDO::getValidDate, null);
-      baseMapper.update(linkDO, updateWrapper);
-       }
-       else {
-           //新旧的id不一样--进行了id更改  要删除再添加
-           LambdaUpdateWrapper<ShortLinkDO> updateWrapper = Wrappers.lambdaUpdate(ShortLinkDO.class)
-                   .eq(ShortLinkDO::getGid, selectOne.getGid())//使用旧的gid进行修改
-                   .eq(ShortLinkDO::getEnableStatus, 0)
-                   .eq(ShortLinkDO::getDelFlag, 0)
-                   .eq(ShortLinkDO::getFullShortUrl, selectOne.getFullShortUrl());
-           //上述查询进行删除
-           baseMapper.delete(updateWrapper);
-           baseMapper.insert(linkDO);
-       }
+        if (Objects.equals(selectOne.getGid(), shortLinkUpdateReqDTO.getGid())) {
+            //新旧gig一样则返回1---修改的其他属性
+            //设置条件
+            LambdaUpdateWrapper<ShortLinkDO> updateWrapper = Wrappers.lambdaUpdate(ShortLinkDO.class)
+                    .eq(ShortLinkDO::getGid, shortLinkUpdateReqDTO.getGid())
+                    .eq(ShortLinkDO::getEnableStatus, 0)
+                    .eq(ShortLinkDO::getDelFlag, 0)
+                    .eq(ShortLinkDO::getFullShortUrl, selectOne.getFullShortUrl())
+                    //set是满足什么条件进行赋值什么---有效期的赋值
+                    .set(Objects.equals(shortLinkUpdateReqDTO.getValidDateType(), VailDateTypeEnum.PERMANENT.getType()), ShortLinkDO::getValidDate, null);
+            baseMapper.update(linkDO, updateWrapper);
+        } else {
+            //新旧的id不一样--进行了id更改  要删除再添加
+            LambdaUpdateWrapper<ShortLinkDO> updateWrapper = Wrappers.lambdaUpdate(ShortLinkDO.class)
+                    .eq(ShortLinkDO::getGid, selectOne.getGid())//使用旧的gid进行修改
+                    .eq(ShortLinkDO::getEnableStatus, 0)
+                    .eq(ShortLinkDO::getDelFlag, 0)
+                    .eq(ShortLinkDO::getFullShortUrl, selectOne.getFullShortUrl());
+            //上述查询进行删除
+            baseMapper.delete(updateWrapper);
+            baseMapper.insert(linkDO);
+        }
+    }
+
+    /**
+     * 短链接跳转原始链接
+     *
+     * @param shortUri 短链接后缀
+     * @param request  请求
+     * @param response 响应
+     */
+    @SneakyThrows
+    @Override
+    public void restoreUrl(String shortUri, ServletRequest request, ServletResponse response) {
+        //shortUri只是短链接的后缀
+        String serverName = request.getServerName();//通过请求获取域名进行拼接
+        //获取完整短链接
+        String fullshortUri = serverName + "/" + shortUri;
+        /**
+         * 我们在这需要建立路由表----因为给我们短链接要找到长连接--需要遍历link所有表--效率底下
+         * 但是我们的link表是以gid为分片键，所以建立路由表(由完整短链接为分片键) 通过完整短链接来获取到gid
+         * 通过gid来获取长链接
+         */
+        //通过短链接获取gid---通过link_goto表
+        LambdaQueryWrapper<ShortLinkGotoDO> linkGotoQueryWrapper = Wrappers.lambdaQuery(ShortLinkGotoDO.class)
+                .eq(ShortLinkGotoDO::getFullShortUrl, fullshortUri);
+        ShortLinkGotoDO shortLinkGotoDO = shortLinkGotoMapper.selectOne(linkGotoQueryWrapper);
+        if (shortLinkGotoDO == null) {
+            //严肃来说此次需要进行封控
+            return;
+        }
+        //通过gid来找长链接-----link表
+        LambdaQueryWrapper<ShortLinkDO> queryWrapper = Wrappers.lambdaQuery(ShortLinkDO.class)
+                .eq(ShortLinkDO::getGid, shortLinkGotoDO.getGid())
+                .eq(ShortLinkDO::getEnableStatus, 0)
+                .eq(ShortLinkDO::getFullShortUrl, fullshortUri)
+                .eq(ShortLinkDO::getDelFlag, 0);
+        ShortLinkDO selectOne = baseMapper.selectOne(queryWrapper);
+        if (selectOne != null) {
+            //找到长链接进行返回
+            ((HttpServletResponse)response).sendRedirect(selectOne.getOriginUrl());
+        }
+
     }
 
     @SneakyThrows
-    public String generateSuffix(ShortLinkCreateReqDTO shortLinkCreateReqDTO)  {
+    public String generateSuffix(ShortLinkCreateReqDTO shortLinkCreateReqDTO) {
         String shorturi;
-        int customGenerateCount=0;
+        int customGenerateCount = 0;
         String originUrl = shortLinkCreateReqDTO.getOriginUrl();//获取原连接
-        while (true){
-            if (customGenerateCount>10){
-               throw new ServiceException("短链接频繁生产,请稍后");
+        while (true) {
+            if (customGenerateCount > 10) {
+                throw new ServiceException("短链接频繁生产,请稍后");
             }
             //通过hash
-            shorturi = HashUtil.hashToBase62(originUrl+System.currentTimeMillis());//这个是有bug的   生成的62进制数是不会变的,所以加上时间进行生成
-            if (!rBloomFilter.contains(shortLinkCreateReqDTO.getDomain() + '/' + shorturi)){
+            shorturi = HashUtil.hashToBase62(originUrl + System.currentTimeMillis());//这个是有bug的   生成的62进制数是不会变的,所以加上时间进行生成
+            if (!rBloomFilter.contains(shortLinkCreateReqDTO.getDomain() + '/' + shorturi)) {
                 break;
             }
             customGenerateCount++;
