@@ -90,7 +90,8 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         //添加到link_goto的表中---以fullshortlink为分片键
         shortLinkGotoMapper.insert(linkGotoDO);
         return ShortLinkCreateRespDTO.builder()
-                .fullShortUrl(shortLinkCreateReqDTO.getDomainProtocol()+linkDO.getFullShortUrl())
+                //TODO 暂时写死,后期有域名管理进行替代
+                .fullShortUrl("http://"+linkDO.getFullShortUrl())
                 .gid(linkDO.getGid())
                 .originUrl(linkDO.getOriginUrl())
                 .build();
