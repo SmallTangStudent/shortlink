@@ -24,6 +24,7 @@ import com.nageoffer.shortlink.project.dto.resp.ShortLinkGroupCountQueryRespDTO;
 import com.nageoffer.shortlink.project.dto.resp.ShortLinkPageRespDTO;
 import com.nageoffer.shortlink.project.service.ShortLinkService;
 import com.nageoffer.shortlink.project.toolkit.HashUtil;
+import com.nageoffer.shortlink.project.toolkit.LinkUtil;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletResponse;
@@ -93,9 +94,15 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                 throw new DuplicateDataSourceException(fullshortlink);
             }
         }
-        rBloomFilter.add(fullshortlink);//布隆过滤器
+        rBloomFilter.add(fullshortlink);//布隆过滤器---只是加入了布隆过滤器
         //添加到link_goto的表中---以fullshortlink为分片键
         shortLinkGotoMapper.insert(linkGotoDO);
+        //添加后做缓存预热
+        stringRedisTemplate.opsForValue().set
+                (String.format(GOTO_SHORT_LINK_KEY, fullshortlink),
+                        fullshortlink,
+                        LinkUtil.getLinkCacheValidTime(linkDO.getValidDate()),
+                        TimeUnit.MILLISECONDS);
         return ShortLinkCreateRespDTO.builder()
                 //TODO 暂时写死,后期有域名管理进行替代
                 .fullShortUrl("http://" + linkDO.getFullShortUrl())
