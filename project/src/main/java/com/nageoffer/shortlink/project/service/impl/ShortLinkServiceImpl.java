@@ -2,6 +2,7 @@ package com.nageoffer.shortlink.project.service.impl;
 
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -31,13 +32,19 @@ import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.shardingsphere.readwritesplitting.exception.checker.DuplicateDataSourceException;
 import org.redisson.api.RBloomFilter;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+
+import static com.nageoffer.shortlink.project.common.constant.RedisKeyConstant.GOTO_SHORT_LINK_KEY;
+import static com.nageoffer.shortlink.project.common.constant.RedisKeyConstant.LOCK_GOTO_SHORT_LINK_KEY;
 
 /**
  * @Date 2025/12/10 20:46
@@ -48,9 +55,9 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLinkDO> implements ShortLinkService {
     private final RBloomFilter<String> rBloomFilter;
-    private final ShortLinkMapper shortLinkMapper;
+    private final StringRedisTemplate stringRedisTemplate;
     private final ShortLinkGotoMapper shortLinkGotoMapper;
-
+    private final RedissonClient redissonClient;
 
     /**
      * 添加短链接
@@ -91,7 +98,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         shortLinkGotoMapper.insert(linkGotoDO);
         return ShortLinkCreateRespDTO.builder()
                 //TODO 暂时写死,后期有域名管理进行替代
-                .fullShortUrl("http://"+linkDO.getFullShortUrl())
+                .fullShortUrl("http://" + linkDO.getFullShortUrl())
                 .gid(linkDO.getGid())
                 .originUrl(linkDO.getOriginUrl())
                 .build();
@@ -106,11 +113,11 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                 .orderByDesc(ShortLinkDO::getCreateTime);
 
         IPage<ShortLinkDO> resultpage = baseMapper.selectPage(shortLinkPageReqDTO, wrapper);
-        return resultpage.convert(each ->{
+        return resultpage.convert(each -> {
             ShortLinkPageRespDTO result = BeanUtil.toBean(each, ShortLinkPageRespDTO.class);
-           //TODO 暂时默认http
-            result.setDomain("http://"+result.getDomain());
-           return result;
+            //TODO 暂时默认http
+            result.setDomain("http://" + result.getDomain());
+            return result;
         });
 
 
@@ -195,36 +202,56 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
      */
     @SneakyThrows
     @Override
+    /**
+     * 我们在这需要建立路由表----因为给我们短链接要找到长连接--需要遍历link所有表--效率底下
+     * 但是我们的link表是以gid为分片键，所以建立路由表(由完整短链接为分片键) 通过完整短链接来获取到gid
+     * 通过gid来获取长链接
+     */
+    //通过短链接获取gid---通过link_goto表
     public void restoreUrl(String shortUri, ServletRequest request, ServletResponse response) {
         //shortUri只是短链接的后缀
         String serverName = request.getServerName();//通过请求获取域名进行拼接
         //获取完整短链接
         String fullshortUri = serverName + "/" + shortUri;
-        /**
-         * 我们在这需要建立路由表----因为给我们短链接要找到长连接--需要遍历link所有表--效率底下
-         * 但是我们的link表是以gid为分片键，所以建立路由表(由完整短链接为分片键) 通过完整短链接来获取到gid
-         * 通过gid来获取长链接
-         */
-        //通过短链接获取gid---通过link_goto表
-        LambdaQueryWrapper<ShortLinkGotoDO> linkGotoQueryWrapper = Wrappers.lambdaQuery(ShortLinkGotoDO.class)
-                .eq(ShortLinkGotoDO::getFullShortUrl, fullshortUri);
-        ShortLinkGotoDO shortLinkGotoDO = shortLinkGotoMapper.selectOne(linkGotoQueryWrapper);
-        if (shortLinkGotoDO == null) {
-            //严肃来说此次需要进行封控
+        String originalLink = stringRedisTemplate.opsForValue().get(String.format(GOTO_SHORT_LINK_KEY, fullshortUri));
+        if (StrUtil.isNotBlank(originalLink)) {
+            ((HttpServletResponse) response).sendRedirect(originalLink);
             return;
         }
-        //通过gid来找长链接-----link表
-        LambdaQueryWrapper<ShortLinkDO> queryWrapper = Wrappers.lambdaQuery(ShortLinkDO.class)
-                .eq(ShortLinkDO::getGid, shortLinkGotoDO.getGid())
-                .eq(ShortLinkDO::getEnableStatus, 0)
-                .eq(ShortLinkDO::getFullShortUrl, fullshortUri)
-                .eq(ShortLinkDO::getDelFlag, 0);
-        ShortLinkDO selectOne = baseMapper.selectOne(queryWrapper);
-        if (selectOne != null) {
-            //找到长链接进行返回
-            ((HttpServletResponse)response).sendRedirect(selectOne.getOriginUrl());
+        //如果redis中为空----热点key失效（缓存过期）则防止大量涌入数据库失效,则加分布式锁
+        //获取锁
+        RLock lock = redissonClient.getLock(String.format(LOCK_GOTO_SHORT_LINK_KEY, fullshortUri));
+        lock.lock();//上锁
+        try {
+            //双重判定锁----因为第一个上锁的已经将它插入到了redis中(可能其他排队的不知已经存入缓存了)
+            originalLink = stringRedisTemplate.opsForValue().get(String.format(GOTO_SHORT_LINK_KEY, fullshortUri));
+            if (StrUtil.isNotBlank(originalLink)) {
+                ((HttpServletResponse) response).sendRedirect(originalLink);
+                return;
+            }//双重判断不为空 则直接跳转
+            LambdaQueryWrapper<ShortLinkGotoDO> linkGotoQueryWrapper = Wrappers.lambdaQuery(ShortLinkGotoDO.class)
+                    .eq(ShortLinkGotoDO::getFullShortUrl, fullshortUri);
+            ShortLinkGotoDO shortLinkGotoDO = shortLinkGotoMapper.selectOne(linkGotoQueryWrapper);
+            if (shortLinkGotoDO == null) {
+                //严肃来说此次需要进行封控
+                return;
+            }
+            //通过gid来找长链接-----link表
+            LambdaQueryWrapper<ShortLinkDO> queryWrapper = Wrappers.lambdaQuery(ShortLinkDO.class)
+                    .eq(ShortLinkDO::getGid, shortLinkGotoDO.getGid())
+                    .eq(ShortLinkDO::getEnableStatus, 0)
+                    .eq(ShortLinkDO::getFullShortUrl, fullshortUri)
+                    .eq(ShortLinkDO::getDelFlag, 0);
+            ShortLinkDO selectOne = baseMapper.selectOne(queryWrapper);
+            if (selectOne != null) {
+                //为了防止大量请求数据库，则第一个访问后加入到redis中
+                stringRedisTemplate.opsForValue().set(String.format(LOCK_GOTO_SHORT_LINK_KEY, fullshortUri), selectOne.getOriginUrl());
+                //找到长链接进行返回
+                ((HttpServletResponse) response).sendRedirect(selectOne.getOriginUrl());
+            }
+        } finally {
+            lock.unlock();
         }
-
     }
 
     @SneakyThrows
