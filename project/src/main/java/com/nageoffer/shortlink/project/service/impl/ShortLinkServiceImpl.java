@@ -42,9 +42,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
-import static com.nageoffer.shortlink.project.common.constant.RedisKeyConstant.GOTO_SHORT_LINK_KEY;
-import static com.nageoffer.shortlink.project.common.constant.RedisKeyConstant.LOCK_GOTO_SHORT_LINK_KEY;
+import static com.nageoffer.shortlink.project.common.constant.RedisKeyConstant.*;
 
 /**
  * @Date 2025/12/10 20:46
@@ -218,13 +218,32 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
             ((HttpServletResponse) response).sendRedirect(originalLink);
             return;
         }
+        //上边是缓存中存在的场景
+        //缓存中不存在----缓存击穿/缓存穿透---先进行缓存穿透判断(缓存数据库都不存在)
+        /**
+         * 缓存穿透：先判断缓存中是否存在---再判断布隆过滤器---为空则表示不存在（有可能误判，不存在在数据库，但是返回了存在----（无论是否误判）将对应的值都进行保存）
+         * 布隆过滤器返回不存在，则直接返回空，存在则进入下一步（解决布隆过滤器的误判）
+         * 判断返回的key是否有空值（设置好空串的前缀）直接进行get判断是空串则返回
+         */
+//查完缓存查布隆
+        if (!rBloomFilter.contains(fullshortUri)) {
+            return;//布隆过滤器没有数据库一定没有
+        }
+        //布隆中有也不一定数据库中真存在 ---  在判断在布隆中的是否是空值
+        String gotoIsNullShortLink = stringRedisTemplate.opsForValue().get(String.format(GOTO_IS_NULL_SHORT_LINK_KEY, fullshortUri));
+        if (StrUtil.isNotBlank(gotoIsNullShortLink)) {
+            //说明有空值---排除了布隆的误判
+            return;
+        }
+        //下边说明数据库中真的存在---访问数据库(通过加锁--防止打爆数据库---变成了缓存击穿)
+        //下边是缓存击穿--通过上锁来破解
         //如果redis中为空----热点key失效（缓存过期）则防止大量涌入数据库失效,则加分布式锁
         //获取锁
         RLock lock = redissonClient.getLock(String.format(LOCK_GOTO_SHORT_LINK_KEY, fullshortUri));
         lock.lock();//上锁
         try {
             //双重判定锁----因为第一个上锁的已经将它插入到了redis中(可能其他排队的不知已经存入缓存了)
-            originalLink = stringRedisTemplate.opsForValue().get(String.format(GOTO_SHORT_LINK_KEY, fullshortUri));
+            originalLink = stringRedisTemplate.opsForValue().get(String.format(GOTO_SHORT_LINK_KEY,fullshortUri));
             if (StrUtil.isNotBlank(originalLink)) {
                 ((HttpServletResponse) response).sendRedirect(originalLink);
                 return;
@@ -233,7 +252,9 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                     .eq(ShortLinkGotoDO::getFullShortUrl, fullshortUri);
             ShortLinkGotoDO shortLinkGotoDO = shortLinkGotoMapper.selectOne(linkGotoQueryWrapper);
             if (shortLinkGotoDO == null) {
-                //严肃来说此次需要进行封控
+                //严肃来说此次需要进行封控--出现第一次存入redis中空值---通过key进行区分
+                //空值设置有效时间
+                stringRedisTemplate.opsForValue().set(String.format(GOTO_IS_NULL_SHORT_LINK_KEY, fullshortUri), "-",30, TimeUnit.MINUTES);
                 return;
             }
             //通过gid来找长链接-----link表
@@ -245,7 +266,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
             ShortLinkDO selectOne = baseMapper.selectOne(queryWrapper);
             if (selectOne != null) {
                 //为了防止大量请求数据库，则第一个访问后加入到redis中
-                stringRedisTemplate.opsForValue().set(String.format(LOCK_GOTO_SHORT_LINK_KEY, fullshortUri), selectOne.getOriginUrl());
+                stringRedisTemplate.opsForValue().set(String.format(GOTO_SHORT_LINK_KEY, fullshortUri), selectOne.getOriginUrl());
                 //找到长链接进行返回
                 ((HttpServletResponse) response).sendRedirect(selectOne.getOriginUrl());
             }
