@@ -40,6 +40,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -250,7 +251,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         lock.lock();//上锁
         try {
             //双重判定锁----因为第一个上锁的已经将它插入到了redis中(可能其他排队的不知已经存入缓存了)
-            originalLink = stringRedisTemplate.opsForValue().get(String.format(GOTO_SHORT_LINK_KEY,fullshortUri));
+            originalLink = stringRedisTemplate.opsForValue().get(String.format(GOTO_SHORT_LINK_KEY, fullshortUri));
             if (StrUtil.isNotBlank(originalLink)) {
                 ((HttpServletResponse) response).sendRedirect(originalLink);
                 return;
@@ -261,7 +262,11 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
             if (shortLinkGotoDO == null) {
                 //严肃来说此次需要进行封控--出现第一次存入redis中空值---通过key进行区分
                 //空值设置有效时间
-                stringRedisTemplate.opsForValue().set(String.format(GOTO_IS_NULL_SHORT_LINK_KEY, fullshortUri), "-",30, TimeUnit.MINUTES);
+                stringRedisTemplate.opsForValue()
+                        .set(String.format(GOTO_IS_NULL_SHORT_LINK_KEY, fullshortUri),
+                                "-",
+                                30,
+                                TimeUnit.MILLISECONDS);
                 return;
             }
             //通过gid来找长链接-----link表
@@ -272,8 +277,22 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                     .eq(ShortLinkDO::getDelFlag, 0);
             ShortLinkDO selectOne = baseMapper.selectOne(queryWrapper);
             if (selectOne != null) {
+//查到的短链接不一定都是有效，可能是已经过了有效期的---判断
+                if (selectOne.getValidDate() != null&&selectOne.getValidDate().before(new Date())) {
+                    //失效的也摄入空值
+                    stringRedisTemplate.opsForValue()
+                            .set(String.format(GOTO_IS_NULL_SHORT_LINK_KEY, fullshortUri),
+                                    "-",
+                                    30,
+                                    TimeUnit.MINUTES);
+                }
                 //为了防止大量请求数据库，则第一个访问后加入到redis中
-                stringRedisTemplate.opsForValue().set(String.format(GOTO_SHORT_LINK_KEY, fullshortUri), selectOne.getOriginUrl());
+                stringRedisTemplate.opsForValue().set(
+                        String.format(GOTO_SHORT_LINK_KEY, fullshortUri),
+                        selectOne.getOriginUrl(),
+                        LinkUtil.getLinkCacheValidTime(selectOne.getValidDate()),
+                        TimeUnit.MILLISECONDS
+                );
                 //找到长链接进行返回
                 ((HttpServletResponse) response).sendRedirect(selectOne.getOriginUrl());
             }
