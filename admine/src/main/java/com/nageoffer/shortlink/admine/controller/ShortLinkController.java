@@ -22,17 +22,19 @@ public class ShortLinkController {
     //TODO后续重构为springcloud  feign
     ShortLinkRemoteService shortLinkRemoteService = new ShortLinkRemoteService() {
     };
-/**
- * 创建短链接
- */
-@PostMapping("/api/short-link/admine/v1/create")
-public Result<ShortLinkCreateRespDTO> addShortLink(@RequestBody ShortLinkCreateReqDTO shortLinkCreateReqDTO) {
-    return   shortLinkRemoteService.addShortLink(shortLinkCreateReqDTO);
 
-}
+    /**
+     * 创建短链接
+     */
+    @PostMapping("/api/short-link/admine/v1/create")
+    public Result<ShortLinkCreateRespDTO> addShortLink(@RequestBody ShortLinkCreateReqDTO shortLinkCreateReqDTO) {
+        return shortLinkRemoteService.addShortLink(shortLinkCreateReqDTO);
+
+    }
 
     /**
      * 查询短链接
+     *
      * @param shortLinkPageReqDTO
      * @return
      */

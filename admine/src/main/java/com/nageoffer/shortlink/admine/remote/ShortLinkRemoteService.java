@@ -11,6 +11,7 @@ import com.nageoffer.shortlink.admine.remote.dto.req.ShortLinkPageReqDTO;
 import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkCreateRespDTO;
 import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkGroupCountQueryRespDTO;
 import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkPageRespDTO;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.HashMap;
 import java.util.List;
@@ -24,18 +25,21 @@ import java.util.Map;
 public interface ShortLinkRemoteService {
     /**
      * 新增短链接
+     *
      * @param shortLinkCreateReqDTO
      * @return
      */
-    default Result<ShortLinkCreateRespDTO> addShortLink(ShortLinkCreateReqDTO shortLinkCreateReqDTO){
+    default Result<ShortLinkCreateRespDTO> addShortLink(ShortLinkCreateReqDTO shortLinkCreateReqDTO) {
 
         String s = HttpUtil.post("http://127.0.0.1:8001/api/short-link/v1/create", JSON.toJSONString(shortLinkCreateReqDTO));
-       //进行反序列化
-        return JSON.parseObject(s, new TypeReference<Result<ShortLinkCreateRespDTO>>() {});
+        //进行反序列化
+        return JSON.parseObject(s, new TypeReference<Result<ShortLinkCreateRespDTO>>() {
+        });
     }
 
     /**
      * 分页查询短链接
+     *
      * @param shortLinkPageReqDTO
      * @return
      */
@@ -45,8 +49,10 @@ public interface ShortLinkRemoteService {
         requestMap.put("current", shortLinkPageReqDTO.getCurrent());
         requestMap.put("size", shortLinkPageReqDTO.getSize());
         String resultPageStr = HttpUtil.get("http://127.0.0.1:8001/api/short-link/v1/page", requestMap);
-        return JSON.parseObject(resultPageStr, new TypeReference<>(){});
+        return JSON.parseObject(resultPageStr, new TypeReference<>() {
+        });
     }
+
     /**
      * 统计分组内的短链接数量
      */
@@ -54,6 +60,18 @@ public interface ShortLinkRemoteService {
         Map<String, Object> requestMap = new HashMap<>();
         requestMap.put("requestParam", requestParam);
         String resultPageStr = HttpUtil.get("http://127.0.0.1:8001/api/short-link/v1/count", requestMap);
-        return JSON.parseObject(resultPageStr, new TypeReference<>(){});
+        return JSON.parseObject(resultPageStr, new TypeReference<>() {
+        });
+    }
+
+    /**
+     * 获取目标网站标题功能
+     * @param url
+     * @return
+     */
+    default Result<String> getTitleByUrl(@RequestParam("url")String url) {
+        String resultStr = HttpUtil.get("http://127.0.0.1:8001/api/short-link/v1/title?url="+url);
+        return JSON.parseObject(resultStr, new TypeReference<>() {
+        });
     }
 }

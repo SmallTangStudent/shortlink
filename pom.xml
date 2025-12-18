@@ -29,6 +29,7 @@
         <guava.version>30.0-jre</guava.version>
         <maven.compiler.source>${java.version}</maven.compiler.source>
         <maven.compiler.target>${java.version}</maven.compiler.target>
+        <jsoup.version>1.15.3</jsoup.version>
     </properties>
 <dependencies>
     <dependency>
