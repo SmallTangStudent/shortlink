@@ -1,0 +1,16 @@
+package com.nageoffer.shortlink.project.service;
+
+
+import com.baomidou.mybatisplus.extension.service.IService;
+import com.nageoffer.shortlink.project.dao.entity.ShortLinkDO;
+import com.nageoffer.shortlink.project.dto.req.RecycleBinSaveReqDTO;
+
+/**
+ * @Date 2025/12/18 21:37
+ * @Author 唐晓聪
+ */
+public interface RecycleBinService extends IService<ShortLinkDO> {
+
+    void save(RecycleBinSaveReqDTO recycleBinSaveReqDTO);
+
+}

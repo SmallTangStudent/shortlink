@@ -285,18 +285,18 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                     .eq(ShortLinkDO::getFullShortUrl, fullshortUri)
                     .eq(ShortLinkDO::getDelFlag, 0);
             ShortLinkDO selectOne = baseMapper.selectOne(queryWrapper);
-            if (selectOne != null) {
-//查到的短链接不一定都是有效，可能是已经过了有效期的---判断
-                if (selectOne.getValidDate() != null&&selectOne.getValidDate().before(new Date())) {
-                    //失效的也摄入空值
-                    stringRedisTemplate.opsForValue()
-                            .set(String.format(GOTO_IS_NULL_SHORT_LINK_KEY, fullshortUri),
-                                    "-",
-                                    30,
-                                    TimeUnit.MINUTES);
-                    //失效的短链接也要重定向到找不到的页面
-                    ((HttpServletResponse) response).sendRedirect("/page/notfound");
-                }
+            if (selectOne == null||selectOne.getValidDate().before(new Date())) {//没有信息或者失效赋为空值--因为现在是布隆中有数据库中无或失效
+                //查到的短链接不一定都是有效，可能是已经过了有效期的---判断
+                //失效的也摄入空值
+                stringRedisTemplate.opsForValue()
+                        .set(String.format(GOTO_IS_NULL_SHORT_LINK_KEY, fullshortUri),
+                                "-",
+                                30,
+                                TimeUnit.MINUTES);
+                //失效的短链接也要重定向到找不到的页面
+                ((HttpServletResponse) response).sendRedirect("/page/notfound");
+                return;
+            }
                 //为了防止大量请求数据库，则第一个访问后加入到redis中
                 stringRedisTemplate.opsForValue().set(
                         String.format(GOTO_SHORT_LINK_KEY, fullshortUri),
@@ -306,7 +306,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                 );
                 //找到长链接进行返回
                 ((HttpServletResponse) response).sendRedirect(selectOne.getOriginUrl());
-            }
+
         } finally {
             lock.unlock();
         }

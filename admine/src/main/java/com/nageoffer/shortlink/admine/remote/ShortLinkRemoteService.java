@@ -6,6 +6,7 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.TypeReference;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.nageoffer.shortlink.admine.common.convention.result.Result;
+import com.nageoffer.shortlink.admine.remote.dto.req.RecycleBinSaveReqDTO;
 import com.nageoffer.shortlink.admine.remote.dto.req.ShortLinkCreateReqDTO;
 import com.nageoffer.shortlink.admine.remote.dto.req.ShortLinkPageReqDTO;
 import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkCreateRespDTO;
@@ -66,12 +67,20 @@ public interface ShortLinkRemoteService {
 
     /**
      * 获取目标网站标题功能
+     *
      * @param url
      * @return
      */
-    default Result<String> getTitleByUrl(@RequestParam("url")String url) {
-        String resultStr = HttpUtil.get("http://127.0.0.1:8001/api/short-link/v1/title?url="+url);
+    default Result<String> getTitleByUrl(@RequestParam("url") String url) {
+        String resultStr = HttpUtil.get("http://127.0.0.1:8001/api/short-link/v1/title?url=" + url);
         return JSON.parseObject(resultStr, new TypeReference<>() {
         });
+    }
+
+    /*
+    保持到回收站
+     */
+    default void save(RecycleBinSaveReqDTO recycleBinSaveReqDTO) {
+        String s = HttpUtil.post("http://127.0.0.1:8001/api/short-link/v1/recycle-bin/save", JSON.toJSONString(recycleBinSaveReqDTO));
     }
 }
