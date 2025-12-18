@@ -1,9 +1,14 @@
 package com.nageoffer.shortlink.admine.controller;
 
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.nageoffer.shortlink.admine.common.convention.result.Result;
 import com.nageoffer.shortlink.admine.remote.ShortLinkRemoteService;
 import com.nageoffer.shortlink.admine.remote.dto.req.RecycleBinSaveReqDTO;
+import com.nageoffer.shortlink.admine.remote.dto.req.ShortLinkPageReqDTO;
+import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkPageRespDTO;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -19,10 +24,21 @@ public class RecycleBinController {
     };
 
     /*
-保持到回收站
+回收到回收站
  */
     @PostMapping("/api/short-link/admine/v1/recycle-bin/save")
     public void save(RecycleBinSaveReqDTO recycleBinSaveReqDTO) {
         shortLinkRemoteService.save(recycleBinSaveReqDTO);
+    }
+
+    /**
+     * 分页查询回收站短链接
+     *
+     * @param shortLinkPageReqDTO
+     * @return
+     */
+    @GetMapping("/api/short-link/admine/v1/recycle-bin/page")
+    public Result<IPage<ShortLinkPageRespDTO>> pageShortLink(ShortLinkPageReqDTO shortLinkPageReqDTO) {
+        return shortLinkRemoteService.pageRecvcleBinShortLink(shortLinkPageReqDTO);
     }
 }
