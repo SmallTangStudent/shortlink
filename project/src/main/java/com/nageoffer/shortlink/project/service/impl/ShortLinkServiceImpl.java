@@ -235,7 +235,10 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
          */
 //查完缓存查布隆
         if (!rBloomFilter.contains(fullshortUri)) {
-            return;//布隆过滤器没有数据库一定没有
+            //布隆过滤器没有数据库一定没有
+            //所以直接进行重定向到找不到的页面
+            ((HttpServletResponse) response).sendRedirect("/page/notfound");
+            return;
         }
         //布隆中有也不一定数据库中真存在 ---  在判断在布隆中的是否是空值
         String gotoIsNullShortLink = stringRedisTemplate.opsForValue().get(String.format(GOTO_IS_NULL_SHORT_LINK_KEY, fullshortUri));
@@ -285,6 +288,8 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                                     "-",
                                     30,
                                     TimeUnit.MINUTES);
+                    //失效的短链接也要重定向到找不到的页面
+                    ((HttpServletResponse) response).sendRedirect("/page/notfound");
                 }
                 //为了防止大量请求数据库，则第一个访问后加入到redis中
                 stringRedisTemplate.opsForValue().set(

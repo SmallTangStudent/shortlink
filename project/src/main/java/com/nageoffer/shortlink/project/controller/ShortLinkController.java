@@ -67,7 +67,7 @@ private final ShortLinkService shortLinkService;
         return Results.success();
     }
     /**
-     * 短链接跳转
+     * 短链接跳转原始链接
      */
     @GetMapping("/{short-uri}")
     public void restoreUrl(@PathVariable("short-uri") String shortUrl, ServletRequest request, ServletResponse response) {
