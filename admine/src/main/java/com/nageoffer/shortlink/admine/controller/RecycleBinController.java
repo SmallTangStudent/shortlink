@@ -6,6 +6,7 @@ import com.nageoffer.shortlink.admine.common.convention.result.Result;
 import com.nageoffer.shortlink.admine.common.convention.result.Results;
 import com.nageoffer.shortlink.admine.remote.ShortLinkRemoteService;
 import com.nageoffer.shortlink.admine.remote.dto.req.RecycleBinRecoverReqDTO;
+import com.nageoffer.shortlink.admine.remote.dto.req.RecycleBinRemoveReqDTO;
 import com.nageoffer.shortlink.admine.remote.dto.req.RecycleBinSaveReqDTO;
 import com.nageoffer.shortlink.admine.remote.dto.req.ShortLinkRecycleBinPageReqDTO;
 import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkPageRespDTO;
@@ -52,6 +53,11 @@ public class RecycleBinController {
     @PostMapping("/api/short-link/admine/v1/recycle-bin/recover")
     public Result<Void> recover(@RequestBody RecycleBinRecoverReqDTO recycleBinRecoverReqDTO) {
         shortLinkRemoteService.recover(recycleBinRecoverReqDTO);
+        return Results.success();
+    }
+    @PostMapping("/api/short-link/admin2/v1/recycle-bin/remove")
+    public Result<Void> removeRecycleBin(@RequestBody RecycleBinRemoveReqDTO removeReqDTO) {
+        shortLinkRemoteService.removeRecycleBin(removeReqDTO);
         return Results.success();
     }
 }

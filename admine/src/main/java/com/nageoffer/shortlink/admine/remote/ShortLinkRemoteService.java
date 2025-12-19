@@ -92,7 +92,7 @@ public interface ShortLinkRemoteService {
     default Result<IPage<ShortLinkPageRespDTO>> pageRecvcleBinShortLink(ShortLinkRecycleBinPageReqDTO shortLinkRecycleBinPageReqDTO) {
         Map<String, Object> requestMap = new HashMap<>();
         requestMap.put("gidList", shortLinkRecycleBinPageReqDTO.getGidList());
-        requestMap.put("current",shortLinkRecycleBinPageReqDTO.getPageNumber());
+        requestMap.put("current", shortLinkRecycleBinPageReqDTO.getPageNumber());
         requestMap.put("size", shortLinkRecycleBinPageReqDTO.getPageSize());
         //通过中台获取该用户的全部gid----List<gid>
         String resultPageStr = HttpUtil.get("http://127.0.0.1:8001/api/short-link/v1/recycle-bin/page", requestMap);
@@ -102,9 +102,15 @@ public interface ShortLinkRemoteService {
 
     /**
      * 从回收站中进行恢复
+     *
      * @param recycleBinRecoverReqDTO
      */
-  default  void recover(RecycleBinRecoverReqDTO recycleBinRecoverReqDTO){
-      String s = HttpUtil.post("http://127.0.0.1:8001/api/short-link/v1/recycle-bin/recover", JSON.toJSONString(recycleBinRecoverReqDTO));
-  }
+    default void recover(RecycleBinRecoverReqDTO recycleBinRecoverReqDTO) {
+        String s = HttpUtil.post("http://127.0.0.1:8001/api/short-link/v1/recycle-bin/recover", JSON.toJSONString(recycleBinRecoverReqDTO));
+    }
+
+    default void removeRecycleBin(RecycleBinRemoveReqDTO removeReqDTO) {
+        String s = HttpUtil.post("http://127.0.0.1:8001/api/short-link/v1/recycle-bin/remove", JSON.toJSONString(removeReqDTO));
+
+    }
 }
