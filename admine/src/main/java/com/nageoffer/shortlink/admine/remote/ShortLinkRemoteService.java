@@ -6,10 +6,7 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.TypeReference;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.nageoffer.shortlink.admine.common.convention.result.Result;
-import com.nageoffer.shortlink.admine.remote.dto.req.RecycleBinSaveReqDTO;
-import com.nageoffer.shortlink.admine.remote.dto.req.ShortLinkCreateReqDTO;
-import com.nageoffer.shortlink.admine.remote.dto.req.ShortLinkPageReqDTO;
-import com.nageoffer.shortlink.admine.remote.dto.req.ShortLinkRecycleBinPageReqDTO;
+import com.nageoffer.shortlink.admine.remote.dto.req.*;
 import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkCreateRespDTO;
 import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkGroupCountQueryRespDTO;
 import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkPageRespDTO;
@@ -102,4 +99,12 @@ public interface ShortLinkRemoteService {
         return JSON.parseObject(resultPageStr, new TypeReference<>() {
         });
     }
+
+    /**
+     * 从回收站中进行恢复
+     * @param recycleBinRecoverReqDTO
+     */
+  default  void recover(RecycleBinRecoverReqDTO recycleBinRecoverReqDTO){
+      String s = HttpUtil.post("http://127.0.0.1:8001/api/short-link/v1/recycle-bin/recover", JSON.toJSONString(recycleBinRecoverReqDTO));
+  }
 }
