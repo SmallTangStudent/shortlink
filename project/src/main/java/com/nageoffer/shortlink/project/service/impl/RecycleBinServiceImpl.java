@@ -1,6 +1,5 @@
 package com.nageoffer.shortlink.project.service.impl;
 
-
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -10,7 +9,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.nageoffer.shortlink.project.dao.entity.ShortLinkDO;
 import com.nageoffer.shortlink.project.dao.mapper.ShortLinkMapper;
 import com.nageoffer.shortlink.project.dto.req.RecycleBinSaveReqDTO;
-import com.nageoffer.shortlink.project.dto.req.ShortLinkPageReqDTO;
+import com.nageoffer.shortlink.project.dto.req.ShortLinkRecycleBinPageReqDTO;
 import com.nageoffer.shortlink.project.dto.resp.ShortLinkPageRespDTO;
 import com.nageoffer.shortlink.project.service.RecycleBinService;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +26,7 @@ import static com.nageoffer.shortlink.project.common.constant.RedisKeyConstant.G
 @RequiredArgsConstructor
 public class RecycleBinServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLinkDO> implements RecycleBinService {
 private final StringRedisTemplate stringRedisTemplate;
+
     /**
      * 添加进回收站
      *
@@ -48,19 +48,19 @@ private final StringRedisTemplate stringRedisTemplate;
     }
 
     /**
-     * 分页查询短链接
-     * @param shortLinkPageReqDTO
+     * 分页查询回收站短链接
+     * @param shortLinkRecycleBinPageReqDTO
      * @return
      */
     @Override
-    public IPage<ShortLinkPageRespDTO> pageShortLink(ShortLinkPageReqDTO shortLinkPageReqDTO) {
+    public IPage<ShortLinkPageRespDTO> pageShortLink(ShortLinkRecycleBinPageReqDTO shortLinkRecycleBinPageReqDTO) {
         LambdaQueryWrapper<ShortLinkDO> wrapper = Wrappers.lambdaQuery(ShortLinkDO.class)
-                .eq(ShortLinkDO::getGid, shortLinkPageReqDTO.getGid())
+                .in(ShortLinkDO::getGid, shortLinkRecycleBinPageReqDTO.getGidList())
                 .eq(ShortLinkDO::getEnableStatus, 1)
                 .eq(ShortLinkDO::getDelFlag, 0)
-                .orderByDesc(ShortLinkDO::getCreateTime);
+                .orderByDesc(ShortLinkDO::getUpdateTime);
 
-        IPage<ShortLinkDO> resultpage = baseMapper.selectPage(shortLinkPageReqDTO, wrapper);
+        IPage<ShortLinkDO> resultpage = baseMapper.selectPage(shortLinkRecycleBinPageReqDTO, wrapper);
         return resultpage.convert(each -> {
             ShortLinkPageRespDTO result = BeanUtil.toBean(each, ShortLinkPageRespDTO.class);
             //TODO 暂时默认http

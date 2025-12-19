@@ -9,6 +9,7 @@ import com.nageoffer.shortlink.admine.common.convention.result.Result;
 import com.nageoffer.shortlink.admine.remote.dto.req.RecycleBinSaveReqDTO;
 import com.nageoffer.shortlink.admine.remote.dto.req.ShortLinkCreateReqDTO;
 import com.nageoffer.shortlink.admine.remote.dto.req.ShortLinkPageReqDTO;
+import com.nageoffer.shortlink.admine.remote.dto.req.ShortLinkRecycleBinPageReqDTO;
 import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkCreateRespDTO;
 import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkGroupCountQueryRespDTO;
 import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkPageRespDTO;
@@ -21,7 +22,7 @@ import java.util.Map;
 /**
  * @Date 2025/12/13 23:12
  * @Author 唐晓聪
- * 短链接中台远程调用服务
+ * 短链接中台远程调用服务----只需要简单的远程调用，不需要具体的逻辑
  */
 public interface ShortLinkRemoteService {
     /**
@@ -88,17 +89,17 @@ public interface ShortLinkRemoteService {
     /**
      * 分页查询回收站短链接
      *
-     * @param shortLinkPageReqDTO
+     * @param shortLinkRecycleBinPageReqDTO
      * @return
      */
-    default Result<IPage<ShortLinkPageRespDTO>> pageRecvcleBinShortLink(ShortLinkPageReqDTO shortLinkPageReqDTO) {
+    default Result<IPage<ShortLinkPageRespDTO>> pageRecvcleBinShortLink(ShortLinkRecycleBinPageReqDTO shortLinkRecycleBinPageReqDTO) {
         Map<String, Object> requestMap = new HashMap<>();
-        requestMap.put("gid", shortLinkPageReqDTO.getGid());
-        requestMap.put("current", shortLinkPageReqDTO.getCurrent());
-        requestMap.put("size", shortLinkPageReqDTO.getSize());
+        requestMap.put("gidList", shortLinkRecycleBinPageReqDTO.getGidList());
+        requestMap.put("current",shortLinkRecycleBinPageReqDTO.getPageNumber());
+        requestMap.put("size", shortLinkRecycleBinPageReqDTO.getPageSize());
+        //通过中台获取该用户的全部gid----List<gid>
         String resultPageStr = HttpUtil.get("http://127.0.0.1:8001/api/short-link/v1/recycle-bin/page", requestMap);
         return JSON.parseObject(resultPageStr, new TypeReference<>() {
         });
     }
-
 }

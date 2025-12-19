@@ -1,0 +1,18 @@
+package com.nageoffer.shortlink.project.dto.req;
+
+
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.nageoffer.shortlink.project.dao.entity.ShortLinkDO;
+import lombok.Data;
+
+import java.util.List;
+
+/**
+ * @Date 2025/12/19 15:33
+ * @Author 唐晓聪
+ * 回收站短链接分页请求参数
+ */
+@Data
+public class ShortLinkRecycleBinPageReqDTO extends Page<ShortLinkDO> {
+    private List<String> gidList;
+}
