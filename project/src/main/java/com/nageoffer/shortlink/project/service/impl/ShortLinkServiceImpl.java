@@ -3,6 +3,8 @@ package com.nageoffer.shortlink.project.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.date.DateUtil;
+import cn.hutool.core.lang.UUID;
+import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -30,6 +32,8 @@ import com.nageoffer.shortlink.project.toolkit.HashUtil;
 import com.nageoffer.shortlink.project.toolkit.LinkUtil;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
@@ -48,11 +52,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.util.Date;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.nageoffer.shortlink.project.common.constant.RedisKeyConstant.*;
 
@@ -112,7 +114,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         //添加后做缓存预热
         stringRedisTemplate.opsForValue().set
                 (String.format(GOTO_SHORT_LINK_KEY, fullshortlink),
-                        fullshortlink,
+                        shortLinkCreateReqDTO.getOriginUrl(),
                         LinkUtil.getLinkCacheValidTime(linkDO.getValidDate()),
                         TimeUnit.MILLISECONDS);
         return ShortLinkCreateRespDTO.builder()
@@ -234,6 +236,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
      */
     //通过短链接获取gid---通过link_goto表
     public void restoreUrl(String shortUri, ServletRequest request, ServletResponse response) {
+        //
         //shortUri只是短链接的后缀
         String serverName = request.getServerName();//通过请求获取域名进行拼接
         //获取完整短链接
@@ -241,7 +244,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         String originalLink = stringRedisTemplate.opsForValue().get(String.format(GOTO_SHORT_LINK_KEY, fullshortUri));
         if (StrUtil.isNotBlank(originalLink)) {
             //跳转则更新监控值
-            shortLinkStats(fullshortUri,null,request,response);
+            shortLinkStats(fullshortUri, null, request, response);
             ((HttpServletResponse) response).sendRedirect(originalLink);
             return;
         }
@@ -276,8 +279,8 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
             //双重判定锁----因为第一个上锁的已经将它插入到了redis中(可能其他排队的不知已经存入缓存了)
             originalLink = stringRedisTemplate.opsForValue().get(String.format(GOTO_SHORT_LINK_KEY, fullshortUri));
             if (StrUtil.isNotBlank(originalLink)) {
+                shortLinkStats(fullshortUri, null, request, response);
                 ((HttpServletResponse) response).sendRedirect(originalLink);
-                shortLinkStats(fullshortUri,null,request,response);
                 return;
             }//双重判断不为空 则直接跳转
             LambdaQueryWrapper<ShortLinkGotoDO> linkGotoQueryWrapper = Wrappers.lambdaQuery(ShortLinkGotoDO.class)
@@ -320,35 +323,68 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                     TimeUnit.MILLISECONDS
             );
             //找到长链接进行返回
+            shortLinkStats(fullshortUri, selectOne.getGid(), request, response);
             ((HttpServletResponse) response).sendRedirect(selectOne.getOriginUrl());
-            shortLinkStats(fullshortUri,selectOne.getGid(),request,response);
         } finally {
             lock.unlock();
         }
     }
-//监控方法，在短链接跳转的时候进行调用
-private void shortLinkStats(String fullshortUri,String gid, ServletRequest request, ServletResponse response) {
-        if (gid == null) {
-            LambdaQueryWrapper<ShortLinkGotoDO> GotoWrapper = Wrappers.lambdaQuery(ShortLinkGotoDO.class)
-                    .eq(ShortLinkGotoDO::getFullShortUrl, fullshortUri);
-          //  System.out.println("打印出来的完整短链接为:"+fullshortUri);
-            //通过fullshortUri在goto表中进行查找
-            ShortLinkGotoDO shortLinkGotoDO = shortLinkGotoMapper.selectOne(GotoWrapper);
 
-            gid = shortLinkGotoDO.getGid();
+    //监控方法，在短链接跳转的时候进行调用
+    private void shortLinkStats(String fullshortUri, String gid, ServletRequest request, ServletResponse response) {
+        Cookie[] cookies = ((HttpServletRequest) request).getCookies();
+        AtomicBoolean uvFirstFlag = new AtomicBoolean();
+        Runnable addResponseCookieTask=()->{
+            //生成uuid做cookie---新增cookie
+            String uvflag = UUID.fastUUID().toString();
+            Cookie uvcookie = new Cookie("uv", uvflag);
+            uvcookie.setMaxAge(60 * 60 * 24 * 30);//生成
+            uvcookie.setPath(StrUtil.sub(fullshortUri, fullshortUri.indexOf("/"), fullshortUri.length()));//设置cookie的使用路径
+            ((HttpServletResponse) response).addCookie(uvcookie);
+            uvFirstFlag.set(Boolean.TRUE);
+        };
+        try {
+            //判断是否有cookie
+            if (ArrayUtil.isNotEmpty(cookies)) {
+                Arrays.stream(cookies).filter(each -> Objects.equals(each.getName(), "uv"))
+                        .findFirst().
+                        map(Cookie::getValue)
+                        .ifPresentOrElse(
+                                each -> {
+                                    Long add = stringRedisTemplate.opsForSet().add("short-link:stats:uv" + fullshortUri, each);
+                                    uvFirstFlag.set(add != null && add > 0);//说明添加成功,原来redis中没有存值
+                                }
+                                ,addResponseCookieTask
+                               );
+
+            }
+            else {
+                addResponseCookieTask.run();
+            }
+            if (gid == null) {
+                LambdaQueryWrapper<ShortLinkGotoDO> GotoWrapper = Wrappers.lambdaQuery(ShortLinkGotoDO.class)
+                        .eq(ShortLinkGotoDO::getFullShortUrl, fullshortUri);
+                //  System.out.println("打印出来的完整短链接为:"+fullshortUri);
+                //通过fullshortUri在goto表中进行查找
+                ShortLinkGotoDO shortLinkGotoDO = shortLinkGotoMapper.selectOne(GotoWrapper);
+
+                gid = shortLinkGotoDO.getGid();
+            }
+            LinkAccessStatsDO build = LinkAccessStatsDO.builder()
+                    .fullShortUrl(fullshortUri)
+                    .pv(1)
+                    .uv(uvFirstFlag.get()?1:0)
+                    .uip(1)
+                    .date(new Date())
+                    .hour(DateUtil.hour(new Date(), true))
+                    .weekday(DateUtil.dayOfWeekEnum(new Date()).getIso8601Value())
+                    .gid(gid)
+                    .build();
+            linkAccessStatsMapper.insertLinkStats(build);
+        } catch (Exception e) {
+            log.error("短链接跳转统计异常", e);
         }
-    LinkAccessStatsDO build = LinkAccessStatsDO.builder()
-            .fullShortUrl(fullshortUri)
-            .pv(1)
-            .uv(1)
-            .uip(1)
-            .date(new Date())
-            .hour(DateUtil.hour(new Date(), true))
-            .weekday(DateUtil.dayOfWeekEnum(new Date()).getIso8601Value())
-            .gid(gid)
-            .build();
-    linkAccessStatsMapper.insertLinkStats(build);
-}
+    }
 
     @SneakyThrows
     public String generateSuffix(ShortLinkCreateReqDTO shortLinkCreateReqDTO) {
