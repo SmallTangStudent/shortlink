@@ -329,12 +329,11 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
             lock.unlock();
         }
     }
-
     //监控方法，在短链接跳转的时候进行调用
     private void shortLinkStats(String fullshortUri, String gid, ServletRequest request, ServletResponse response) {
         Cookie[] cookies = ((HttpServletRequest) request).getCookies();
         AtomicBoolean uvFirstFlag = new AtomicBoolean();
-        Runnable addResponseCookieTask=()->{
+        Runnable addResponseCookieTask = () -> {
             //生成uuid做cookie---新增cookie
             String uvflag = UUID.fastUUID().toString();
             Cookie uvcookie = new Cookie("uv", uvflag);
@@ -351,16 +350,18 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                         map(Cookie::getValue)
                         .ifPresentOrElse(
                                 each -> {
-                                    Long add = stringRedisTemplate.opsForSet().add("short-link:stats:uv" + fullshortUri, each);
-                                    uvFirstFlag.set(add != null && add > 0);//说明添加成功,原来redis中没有存值
+                                    Long uvadd = stringRedisTemplate.opsForSet().add("short-link:stats:uv" + fullshortUri, each);
+                                    uvFirstFlag.set(uvadd != null && uvadd > 0);//说明添加成功,原来redis中没有存值
                                 }
-                                ,addResponseCookieTask
-                               );
-
-            }
-            else {
+                                , addResponseCookieTask
+                        );
+            } else {
                 addResponseCookieTask.run();
             }
+            //获取ip
+            String remoteAddr = request.getRemoteAddr();
+            Long uipAdded = stringRedisTemplate.opsForSet().add("short-link:stats:uip" + fullshortUri, remoteAddr);
+            boolean uipFirstFlag = uipAdded != null && uipAdded > 0L;
             if (gid == null) {
                 LambdaQueryWrapper<ShortLinkGotoDO> GotoWrapper = Wrappers.lambdaQuery(ShortLinkGotoDO.class)
                         .eq(ShortLinkGotoDO::getFullShortUrl, fullshortUri);
@@ -373,8 +374,8 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
             LinkAccessStatsDO build = LinkAccessStatsDO.builder()
                     .fullShortUrl(fullshortUri)
                     .pv(1)
-                    .uv(uvFirstFlag.get()?1:0)
-                    .uip(1)
+                    .uv(uvFirstFlag.get() ? 1 : 0)
+                    .uip(uipFirstFlag?1:0)
                     .date(new Date())
                     .hour(DateUtil.hour(new Date(), true))
                     .weekday(DateUtil.dayOfWeekEnum(new Date()).getIso8601Value())
