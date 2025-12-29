@@ -22,3 +22,7 @@ mybatis-plus:
     view:
       prefix: /templates/
       suffix: .html
+short-link:
+  stats:
+    locale:
+      amap-key: 88783c9302c79ff42c43023b1c982256

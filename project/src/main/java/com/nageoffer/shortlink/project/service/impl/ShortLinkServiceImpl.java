@@ -6,6 +6,9 @@ import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.lang.UUID;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.http.HttpUtil;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -16,9 +19,11 @@ import com.google.protobuf.ServiceException;
 import com.nageoffer.shortlink.project.common.convention.exception.ClientException;
 import com.nageoffer.shortlink.project.common.enums.VailDateTypeEnum;
 import com.nageoffer.shortlink.project.dao.entity.LinkAccessStatsDO;
+import com.nageoffer.shortlink.project.dao.entity.LinkLocaleStatsDO;
 import com.nageoffer.shortlink.project.dao.entity.ShortLinkDO;
 import com.nageoffer.shortlink.project.dao.entity.ShortLinkGotoDO;
 import com.nageoffer.shortlink.project.dao.mapper.LinkAccessStatsMapper;
+import com.nageoffer.shortlink.project.dao.mapper.LinkLocaleStatsMapper;
 import com.nageoffer.shortlink.project.dao.mapper.ShortLinkGotoMapper;
 import com.nageoffer.shortlink.project.dao.mapper.ShortLinkMapper;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkCreateReqDTO;
@@ -45,6 +50,7 @@ import org.jsoup.nodes.Element;
 import org.redisson.api.RBloomFilter;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -57,6 +63,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.nageoffer.shortlink.project.common.constant.RedisKeyConstant.*;
+import static com.nageoffer.shortlink.project.common.constant.ShortLinkConstant.AMAP_REMOTE_URL;
 
 /**
  * @Date 2025/12/10 20:46
@@ -72,7 +79,11 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
     private final RedissonClient redissonClient;
     //统计监控
     private final LinkAccessStatsMapper linkAccessStatsMapper;
-
+    //统计地区访问统计
+    private final LinkLocaleStatsMapper linkLocaleStatsMapper;
+    //把高德平台key注入
+    @Value("${short-link.stats.locale.amap-key}")
+    private String statsLocalAmapkey;
     /**
      * 添加短链接
      *
@@ -80,6 +91,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
      * @return
      */
     @Override
+
     public ShortLinkCreateRespDTO addShortLink(ShortLinkCreateReqDTO shortLinkCreateReqDTO) {
         //先复制简单的属性
         ShortLinkDO linkDO = BeanUtil.toBean(shortLinkCreateReqDTO, ShortLinkDO.class);
@@ -329,10 +341,11 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
             lock.unlock();
         }
     }
+
     //监控方法，在短链接跳转的时候进行调用
     private void shortLinkStats(String fullshortUri, String gid, ServletRequest request, ServletResponse response) {
         Cookie[] cookies = ((HttpServletRequest) request).getCookies();
-        AtomicBoolean uvFirstFlag = new AtomicBoolean();
+        AtomicBoolean uvFirstFlag = new AtomicBoolean(false);
         Runnable addResponseCookieTask = () -> {
             //生成uuid做cookie---新增cookie
             String uvflag = UUID.fastUUID().toString();
@@ -345,22 +358,41 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         try {
             //判断是否有cookie
             if (ArrayUtil.isNotEmpty(cookies)) {
-                Arrays.stream(cookies).filter(each -> Objects.equals(each.getName(), "uv"))
-                        .findFirst().
-                        map(Cookie::getValue)
+                Arrays.stream(cookies)
+                        .filter(each -> Objects.equals(each.getName(), "uv"))
+                        .findFirst()
+                        .map(Cookie::getValue)
                         .ifPresentOrElse(
                                 each -> {
-                                    Long uvadd = stringRedisTemplate.opsForSet().add("short-link:stats:uv" + fullshortUri, each);
-                                    uvFirstFlag.set(uvadd != null && uvadd > 0);//说明添加成功,原来redis中没有存值
-                                }
-                                , addResponseCookieTask
+                                    // 修复核心问题1：先过滤空Cookie值
+                                    if (StrUtil.isBlank(each)) {
+                                        // 空值视为无有效Cookie，执行新增逻辑
+                                        addResponseCookieTask.run();
+                                        return;
+                                    }
+                                    // 修复核心问题2：找到有效uv Cookie，直接标记为非新UV（逻辑回归正常）
+                                    // 可选：保留Redis验证，仅处理极端异常场景（Redis中无该标识，视为新UV）
+                                    String uvRedisKey = "short-link:stats:uv:" + fullshortUri; // 修复潜在问题3：增加分隔符----重点
+                                    Long uvadd = null;
+                                    try {
+                                        uvadd = stringRedisTemplate.opsForSet().add(uvRedisKey, each);
+                                    } catch (Exception e) {
+                                        log.error("UV统计Redis操作失败，fullshortUri:{}, cookie值:{}", fullshortUri, each, e);
+                                    }
+                                    // 正常场景：找到有效Cookie，uvFirstFlag=false；异常场景（Redis无该值）：设为true
+                                    boolean isNewUv = uvadd != null && uvadd > 0;
+                                    uvFirstFlag.set(isNewUv);
+                                    // 打印日志，方便排查
+                                    log.info("找到uv Cookie，值：{}，Redis add结果：{}，是否为新UV：{}", each, uvadd, isNewUv);
+                                },
+                                addResponseCookieTask // 未找到uv Cookie，执行新增逻辑
                         );
             } else {
                 addResponseCookieTask.run();
             }
             //获取ip
             String remoteAddr = request.getRemoteAddr();
-            Long uipAdded = stringRedisTemplate.opsForSet().add("short-link:stats:uip" + fullshortUri, remoteAddr);
+            Long uipAdded = stringRedisTemplate.opsForSet().add("short-link:stats:uip:" + fullshortUri, remoteAddr);
             boolean uipFirstFlag = uipAdded != null && uipAdded > 0L;
             if (gid == null) {
                 LambdaQueryWrapper<ShortLinkGotoDO> GotoWrapper = Wrappers.lambdaQuery(ShortLinkGotoDO.class)
@@ -371,22 +403,60 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
 
                 gid = shortLinkGotoDO.getGid();
             }
+            //统计pv uv uip
             LinkAccessStatsDO build = LinkAccessStatsDO.builder()
                     .fullShortUrl(fullshortUri)
                     .pv(1)
                     .uv(uvFirstFlag.get() ? 1 : 0)
-                    .uip(uipFirstFlag?1:0)
+                    .uip(uipFirstFlag ? 1 : 0)
                     .date(new Date())
                     .hour(DateUtil.hour(new Date(), true))
                     .weekday(DateUtil.dayOfWeekEnum(new Date()).getIso8601Value())
                     .gid(gid)
                     .build();
             linkAccessStatsMapper.insertLinkStats(build);
+            //统计地区访问
+            //创建map集合相当于设置参数
+            HashMap<String, Object> map = new HashMap<>();
+            map.put("key",statsLocalAmapkey);
+            map.put("ip",remoteAddr);
+            //使用hooltool进行发送请求---域名---参数
+            String s = HttpUtil.get(AMAP_REMOTE_URL, map);
+            //序列化
+            JSONObject jsonObject = JSON.parseObject(s);
+            String infoCode = jsonObject.getString("infocode");
+            LinkLocaleStatsDO linkLocaleStats;
+
+            if (StrUtil.isNotBlank(infoCode)&&StrUtil.equals(infoCode,"10000")){
+               // System.out.println("到招惹了");
+               //说明正确
+                String province = jsonObject.getString("province");
+                Boolean unknowFlag=StrUtil.equals(province,"[]");
+                linkLocaleStats = LinkLocaleStatsDO.builder()
+                        .fullShortUrl(fullshortUri)
+                        .gid(gid)
+                        .date(new Date())
+                        .country("中国")
+                        .cnt(1)
+                        .province(unknowFlag?"未知":province)
+                        .city(unknowFlag?"未知":jsonObject.getString("city"))
+                        .adcode(unknowFlag?"未知":jsonObject.getString("adcode"))
+                        .build();
+
+                linkLocaleStatsMapper.shortLinkLocaleState(linkLocaleStats);
+            }
+
         } catch (Exception e) {
             log.error("短链接跳转统计异常", e);
         }
     }
 
+    /**
+     * 创建短链接
+     *
+     * @param shortLinkCreateReqDTO
+     * @return
+     */
     @SneakyThrows
     public String generateSuffix(ShortLinkCreateReqDTO shortLinkCreateReqDTO) {
         String shorturi;
@@ -406,6 +476,12 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         return shorturi;
     }
 
+    /**
+     * 获取网站标识
+     *
+     * @param url
+     * @return
+     */
     @SneakyThrows
     private String getFavicon(String url) {
         URL targetUrl = new URL(url);
