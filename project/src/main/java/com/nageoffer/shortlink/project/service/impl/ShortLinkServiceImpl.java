@@ -85,7 +85,8 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
     private final LinkBrowserStatsMapper linkBrowserStatsMapper;
     //访问短链接的日志---高频IP
     private final LinkAccessLogsMapper linkAccessLogsMapper;
-
+    //访问短链接的设备
+    private final LinkDeviceStatsMapper linkDeviceStatsMapper;
     /**
      * 添加短链接
      *
@@ -481,6 +482,16 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                         .os(os)
                         .build();
                 linkAccessLogsMapper.insert(linkAccessLogsDO);
+                //监控设备
+                LinkDeviceStatsDO  linkDeviceStatsDO= LinkDeviceStatsDO.builder()
+                        .cnt(1)
+                        .fullShortUrl(fullshortUri)
+                        .gid(gid)
+                        .date(new Date())
+                        .device(LinkUtil.getDevice((HttpServletRequest) request))
+                        .build();
+            linkDeviceStatsMapper.shortLinkDeviceState(linkDeviceStatsDO);
+
             }
 
         } catch (Exception e) {
