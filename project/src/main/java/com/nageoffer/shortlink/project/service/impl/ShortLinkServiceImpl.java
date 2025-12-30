@@ -55,6 +55,7 @@ import java.net.URL;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static com.nageoffer.shortlink.project.common.constant.RedisKeyConstant.*;
 import static com.nageoffer.shortlink.project.common.constant.ShortLinkConstant.AMAP_REMOTE_URL;
@@ -82,6 +83,9 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
     private final LinkOsStatsMapper linkOsStatsMapper;
     //统计访问短链接的浏览器
     private final LinkBrowserStatsMapper linkBrowserStatsMapper;
+    //访问短链接的日志---高频IP
+    private final LinkAccessLogsMapper linkAccessLogsMapper;
+
     /**
      * 添加短链接
      *
@@ -343,17 +347,21 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
     //监控方法，在短链接跳转的时候进行调用
     private void shortLinkStats(String fullshortUri, String gid, ServletRequest request, ServletResponse response) {
         Cookie[] cookies = ((HttpServletRequest) request).getCookies();
+        //使用线程安全的容器---在lambda表达式中局部变量是不允许修改的,所以只能用原子类
         AtomicBoolean uvFirstFlag = new AtomicBoolean(false);
-        Runnable addResponseCookieTask = () -> {
-            //生成uuid做cookie---新增cookie
-            String uvflag = UUID.fastUUID().toString();
-            Cookie uvcookie = new Cookie("uv", uvflag);
-            uvcookie.setMaxAge(60 * 60 * 24 * 30);//生成
-            uvcookie.setPath(StrUtil.sub(fullshortUri, fullshortUri.indexOf("/"), fullshortUri.length()));//设置cookie的使用路径
-            ((HttpServletResponse) response).addCookie(uvcookie);
-            uvFirstFlag.set(Boolean.TRUE);
-        };
         try {
+            AtomicReference<String> uv = new AtomicReference<>();
+            Runnable addResponseCookieTask = () -> {
+                //生成uuid做cookie---新增cookie
+                uv.set(UUID.fastUUID().toString());
+                Cookie uvcookie = new Cookie("uv", uv.get());
+                uvcookie.setMaxAge(60 * 60 * 24 * 30);//生成
+                uvcookie.setPath(StrUtil.sub(fullshortUri, fullshortUri.indexOf("/"), fullshortUri.length()));//设置cookie的使用路径
+                ((HttpServletResponse) response).addCookie(uvcookie);
+                uvFirstFlag.set(Boolean.TRUE);
+                stringRedisTemplate.opsForSet().add("short-link:stats:uv:" + fullshortUri, uv.get());
+            };
+
             //判断是否有cookie
             if (ArrayUtil.isNotEmpty(cookies)) {
                 Arrays.stream(cookies)
@@ -362,6 +370,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                         .map(Cookie::getValue)
                         .ifPresentOrElse(
                                 each -> {
+                                    uv.set(each);//赋值uuid
                                     // 修复核心问题1：先过滤空Cookie值
                                     if (StrUtil.isBlank(each)) {
                                         // 空值视为无有效Cookie，执行新增逻辑
@@ -416,8 +425,8 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
             //统计地区访问
             //创建map集合相当于设置参数
             HashMap<String, Object> map = new HashMap<>();
-            map.put("key",statsLocalAmapkey);
-            map.put("ip",remoteAddr);
+            map.put("key", statsLocalAmapkey);
+            map.put("ip", remoteAddr);
             //使用hooltool进行发送请求---域名---参数
             String s = HttpUtil.get(AMAP_REMOTE_URL, map);
             //序列化
@@ -425,41 +434,53 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
             String infoCode = jsonObject.getString("infocode");
             LinkLocaleStatsDO linkLocaleStats;
 
-            if (StrUtil.isNotBlank(infoCode)&&StrUtil.equals(infoCode,"10000")){
-               // System.out.println("到招惹了");
-               //说明正确
+            if (StrUtil.isNotBlank(infoCode) && StrUtil.equals(infoCode, "10000")) {
+                // System.out.println("到招惹了");
+                //说明正确
                 String province = jsonObject.getString("province");
-                Boolean unknowFlag=StrUtil.equals(province,"[]");
+                Boolean unknowFlag = StrUtil.equals(province, "[]");
                 linkLocaleStats = LinkLocaleStatsDO.builder()
                         .fullShortUrl(fullshortUri)
                         .gid(gid)
                         .date(new Date())
                         .country("中国")
                         .cnt(1)
-                        .province(unknowFlag?"未知":province)
-                        .city(unknowFlag?"未知":jsonObject.getString("city"))
-                        .adcode(unknowFlag?"未知":jsonObject.getString("adcode"))
+                        .province(unknowFlag ? "未知" : province)
+                        .city(unknowFlag ? "未知" : jsonObject.getString("city"))
+                        .adcode(unknowFlag ? "未知" : jsonObject.getString("adcode"))
                         .build();
                 linkLocaleStatsMapper.shortLinkLocaleState(linkLocaleStats);
-             //统计访问操作系统---通过请求头获取
+                //统计访问操作系统---通过请求头获取
+                String os = LinkUtil.getOs((HttpServletRequest) request);
                 LinkOsStatsDO linkosStatsDO = LinkOsStatsDO.builder()
                         .fullShortUrl(fullshortUri)
                         .gid(gid)
                         .date(new Date())
                         .cnt(1)
-                        .os(LinkUtil.getOs((HttpServletRequest)request))
+                        .os(os)
                         .build();
                 linkOsStatsMapper.shortLinkOsState(linkosStatsDO);
 
                 //统计访问的浏览器
+                String browser = LinkUtil.getBrowser((HttpServletRequest) request);
                 LinkBrowserStatsDO linkBrowserStatsDO = LinkBrowserStatsDO.builder()
                         .fullShortUrl(fullshortUri)
                         .gid(gid)
                         .date(new Date())
                         .cnt(1)
-                        .browser(LinkUtil.getBrowser((HttpServletRequest)request))
+                        .browser(browser)
                         .build();
                 linkBrowserStatsMapper.shortLinkBrowserState(linkBrowserStatsDO);
+                //监控日志
+                LinkAccessLogsDO linkAccessLogsDO = LinkAccessLogsDO.builder()
+                        .fullShortUrl(fullshortUri)
+                        .gid(gid)
+                        .user(uv.get())
+                        .ip(remoteAddr)
+                        .browser(browser)
+                        .os(os)
+                        .build();
+                linkAccessLogsMapper.insert(linkAccessLogsDO);
             }
 
         } catch (Exception e) {
