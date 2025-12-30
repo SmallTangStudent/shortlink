@@ -16,7 +16,7 @@ import java.util.Date;
 操作系统统计实体
  */
 @Data
-@TableName("t_link_locale_stats")
+@TableName("t_link_os_stats")
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder

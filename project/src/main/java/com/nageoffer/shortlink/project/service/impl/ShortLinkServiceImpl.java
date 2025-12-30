@@ -80,7 +80,8 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
     private String statsLocalAmapkey;
     //统计访问短链接的操作系统
     private final LinkOsStatsMapper linkOsStatsMapper;
-
+    //统计访问短链接的浏览器
+    private final LinkBrowserStatsMapper linkBrowserStatsMapper;
     /**
      * 添加短链接
      *
@@ -449,6 +450,16 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                         .os(LinkUtil.getOs((HttpServletRequest)request))
                         .build();
                 linkOsStatsMapper.shortLinkOsState(linkosStatsDO);
+
+                //统计访问的浏览器
+                LinkBrowserStatsDO linkBrowserStatsDO = LinkBrowserStatsDO.builder()
+                        .fullShortUrl(fullshortUri)
+                        .gid(gid)
+                        .date(new Date())
+                        .cnt(1)
+                        .browser(LinkUtil.getBrowser((HttpServletRequest)request))
+                        .build();
+                linkBrowserStatsMapper.shortLinkBrowserState(linkBrowserStatsDO);
             }
 
         } catch (Exception e) {
