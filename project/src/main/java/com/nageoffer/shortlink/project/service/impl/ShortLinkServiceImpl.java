@@ -18,14 +18,8 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.google.protobuf.ServiceException;
 import com.nageoffer.shortlink.project.common.convention.exception.ClientException;
 import com.nageoffer.shortlink.project.common.enums.VailDateTypeEnum;
-import com.nageoffer.shortlink.project.dao.entity.LinkAccessStatsDO;
-import com.nageoffer.shortlink.project.dao.entity.LinkLocaleStatsDO;
-import com.nageoffer.shortlink.project.dao.entity.ShortLinkDO;
-import com.nageoffer.shortlink.project.dao.entity.ShortLinkGotoDO;
-import com.nageoffer.shortlink.project.dao.mapper.LinkAccessStatsMapper;
-import com.nageoffer.shortlink.project.dao.mapper.LinkLocaleStatsMapper;
-import com.nageoffer.shortlink.project.dao.mapper.ShortLinkGotoMapper;
-import com.nageoffer.shortlink.project.dao.mapper.ShortLinkMapper;
+import com.nageoffer.shortlink.project.dao.entity.*;
+import com.nageoffer.shortlink.project.dao.mapper.*;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkCreateReqDTO;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkPageReqDTO;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkUpdateReqDTO;
@@ -84,6 +78,9 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
     //把高德平台key注入
     @Value("${short-link.stats.locale.amap-key}")
     private String statsLocalAmapkey;
+    //统计访问短链接的操作系统
+    private final LinkOsStatsMapper linkOsStatsMapper;
+
     /**
      * 添加短链接
      *
@@ -442,8 +439,16 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                         .city(unknowFlag?"未知":jsonObject.getString("city"))
                         .adcode(unknowFlag?"未知":jsonObject.getString("adcode"))
                         .build();
-
                 linkLocaleStatsMapper.shortLinkLocaleState(linkLocaleStats);
+             //统计访问操作系统---通过请求头获取
+                LinkOsStatsDO linkosStatsDO = LinkOsStatsDO.builder()
+                        .fullShortUrl(fullshortUri)
+                        .gid(gid)
+                        .date(new Date())
+                        .cnt(1)
+                        .os(LinkUtil.getOs((HttpServletRequest)request))
+                        .build();
+                linkOsStatsMapper.shortLinkOsState(linkosStatsDO);
             }
 
         } catch (Exception e) {
