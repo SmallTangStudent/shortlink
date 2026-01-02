@@ -15,7 +15,7 @@ import java.io.Serializable;
 /**
  * @Date 2025/12/30 15:23
  * @Author 唐晓聪
- *访问日志监控实体
+ * 访问日志监控实体
  */
 @Data
 @AllArgsConstructor
@@ -60,5 +60,21 @@ public class LinkAccessLogsDO extends BaseDO implements Serializable {
      * IP
      */
     private String ip;
+
+    /**
+     * 访问网络
+     */
+    private String network;
+
+    /**
+     * 访问设备
+     */
+    private String device;
+
+    /**
+     * 地区标识
+     */
+    private String  locale;
+
 
 }

@@ -443,14 +443,17 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                 //说明正确
                 String province = jsonObject.getString("province");
                 Boolean unknowFlag = StrUtil.equals(province, "[]");
+                //赋值语句用于保存地区信息在后边（日志）使用
+                String actualProvince;
+                String actualCity;
                 linkLocaleStats = LinkLocaleStatsDO.builder()
                         .fullShortUrl(fullshortUri)
                         .gid(gid)
                         .date(new Date())
                         .country("中国")
                         .cnt(1)
-                        .province(unknowFlag ? "未知" : province)
-                        .city(unknowFlag ? "未知" : jsonObject.getString("city"))
+                        .province(actualProvince =unknowFlag ? "未知" : province)
+                        .city(actualCity =unknowFlag ? "未知" : jsonObject.getString("city"))
                         .adcode(unknowFlag ? "未知" : jsonObject.getString("adcode"))
                         .build();
                 linkLocaleStatsMapper.shortLinkLocaleState(linkLocaleStats);
@@ -475,34 +478,40 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                         .browser(browser)
                         .build();
                 linkBrowserStatsMapper.shortLinkBrowserState(linkBrowserStatsDO);
+
+                //获取设备信息
+                String device = LinkUtil.getDevice((HttpServletRequest) request);
+                LinkDeviceStatsDO linkDeviceStatsDO = LinkDeviceStatsDO.builder()
+                        .cnt(1)
+                        .fullShortUrl(fullshortUri)
+                        .gid(gid)
+                        .date(new Date())
+                        .device(device)
+                        .build();
+                linkDeviceStatsMapper.shortLinkDeviceState(linkDeviceStatsDO);
+//获取网络信息
+                String network = LinkUtil.getNetwork((HttpServletRequest) request);
+                LinkNetworkStatsDO networkStatsDO = LinkNetworkStatsDO.builder()
+                        .fullShortUrl(fullshortUri)
+                        .gid(gid)
+                        .date(new Date())
+                        .cnt(1)
+                        .network(network)
+                        .build();
+                linkNetworkStatsMapper.shortLinkNetworkState(networkStatsDO);
                 //监控日志
                 LinkAccessLogsDO linkAccessLogsDO = LinkAccessLogsDO.builder()
                         .fullShortUrl(fullshortUri)
                         .gid(gid)
+                        .network(network)
+                        .device(device)
+                        .locale("中国-"+actualProvince+"-"+actualCity)
                         .user(uv.get())
                         .ip(remoteAddr)
                         .browser(browser)
                         .os(os)
                         .build();
                 linkAccessLogsMapper.insert(linkAccessLogsDO);
-                //获取设备信息
-                LinkDeviceStatsDO linkDeviceStatsDO = LinkDeviceStatsDO.builder()
-                        .cnt(1)
-                        .fullShortUrl(fullshortUri)
-                        .gid(gid)
-                        .date(new Date())
-                        .device(LinkUtil.getDevice((HttpServletRequest) request))
-                        .build();
-                linkDeviceStatsMapper.shortLinkDeviceState(linkDeviceStatsDO);
-//获取网络信息
-                LinkNetworkStatsDO networkStatsDO = LinkNetworkStatsDO.builder()
-                        .fullShortUrl(fullshortUri)
-                        .gid(gid)
-                        .date(new Date())
-                        .cnt(1)
-                        .network(LinkUtil.getNetwork((HttpServletRequest) request))
-                        .build();
-                linkNetworkStatsMapper.shortLinkNetworkState(networkStatsDO);
             }
 
         } catch (Exception e) {
