@@ -3,8 +3,14 @@ package com.nageoffer.shortlink.project.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.nageoffer.shortlink.project.dao.entity.LinkAccessStatsDO;
+import com.nageoffer.shortlink.project.dto.req.ShortLinkStatsReqDTO;
+import com.nageoffer.shortlink.project.dto.resp.ShortLinkStatsAccessDailyRespDTO;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+
+import java.util.List;
 
 /**
  * @Date 2025/12/22 17:35
@@ -18,4 +24,27 @@ public interface LinkAccessStatsMapper extends BaseMapper<LinkAccessStatsDO> {
             "uv = uv + #{uv}," +
             "uip = uip + #{uip}; ")
     void insertLinkStats(LinkAccessStatsDO linkAccessStatsDO);
+
+    /**
+     * 获取单个短链接的基础访问数据
+     *
+     * @param requestParam
+     * @return
+     */
+    @Select("select date,sum(pv) as pv,sum(uv) as uv,sum(uip) as uip " +
+            "from t_link_access_stats" +
+            " where  full_short_url=#{param.fullShortUrl} and gid=#{param.gid} and " +
+            "date between #{param.startDate} and #{param.endDate} " +
+            "group by full_short_url,gid,date;")
+    List<ShortLinkStatsAccessDailyRespDTO> listStatsByShortLink(@Param("param") ShortLinkStatsReqDTO requestParam);
+@Select("select hour,sum(pv) as pv from t_link_access_stats " +
+        "where full_short_url=#{param.fullShortUrl} and gid=#{param.gid} and " +
+        "date between #{param.startDate} and #{param.endDate}" +
+        "group by full_short_url,gid,hour")
+    List<LinkAccessStatsDO> listHourStatsByShortLink(@Param("param")ShortLinkStatsReqDTO requestParam);
+@Select("select weekday,sum(pv) as pv from t_link_access_stats" +
+        " where full_short_url=#{param.fullShortUrl} and gid=#{param.gid} and " +
+        "date between #{param.startDate} and #{param.endDate}" +
+        "group by full_short_url,gid,weekday")
+    List<LinkAccessStatsDO> listWeekdayStatsByShortLink(@Param("param")ShortLinkStatsReqDTO requestParam);
 }

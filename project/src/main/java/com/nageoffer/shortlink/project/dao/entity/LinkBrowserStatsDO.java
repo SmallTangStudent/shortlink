@@ -53,7 +53,7 @@ public class LinkBrowserStatsDO  extends BaseDO implements Serializable {
     private Integer cnt;
 
     /**
-     * 操作系统名称
+     * 浏览器名称
      */
     private String browser;
 
