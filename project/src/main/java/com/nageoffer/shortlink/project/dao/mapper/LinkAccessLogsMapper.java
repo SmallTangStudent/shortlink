@@ -11,6 +11,7 @@ import org.apache.ibatis.annotations.Select;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * @Date 2025/12/30 19:17
@@ -40,5 +41,37 @@ public interface LinkAccessLogsMapper extends BaseMapper<LinkAccessLogsDO> {
             "    GROUP BY " +
             "        user " +
             ") AS user_counts;")
-    HashMap<String, Object> findUvTypeCntByShortLink(@Param("param")ShortLinkStatsReqDTO requestParam);
+    HashMap<String, Object> findUvTypeCntByShortLink(@Param("param") ShortLinkStatsReqDTO requestParam);
+
+    /**
+     * 访问单个短链接指定时间内访问记录监控数据----判断新老用户的底层
+     * @param
+     * @return
+     */
+    @Select("<script> " +
+            "SELECT " +
+            "    user, " +
+            "    CASE " +
+            "        WHEN MIN(create_time) BETWEEN #{startDate} AND #{endDate} THEN '新访客' " +
+            "        ELSE '老访客' " +
+            "    END AS uvType " +
+            "FROM " +
+            "    t_link_access_logs " +
+            "WHERE " +
+            "    full_short_url = #{fullShortUrl} " +
+            "    AND gid = #{gid} " +
+            "    AND user IN " +
+            "    <foreach item='item' index='index' collection='userAccessLogsList' open='(' separator=',' close=')'> " +
+            "        #{item} " +
+            "    </foreach> " +
+            "GROUP BY " +
+            "    user;" +
+            "    </script>"
+    )
+    //三个以上的参数应该封装为实体进行传参
+    List<Map<String, Object>> selectUvTypeByUsers(@Param("gid") String gid,
+                                                  @Param("fullShortUrl") String fullShortUrl,
+                                                  @Param("startDate") String startDate,
+                                                  @Param("endDate") String endDate,
+                                                  @Param("userAccessLogsList") List<String> userAccessLogsList);
 }

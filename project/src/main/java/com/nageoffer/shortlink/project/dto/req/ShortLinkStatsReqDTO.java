@@ -14,9 +14,13 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-public class ShortLinkStatsReqDTO {
+/**
+ * 短链接监控访问记录请求参数
+ */
+public class ShortLinkStatsReqDTO{
     private String fullShortUrl;
     private String gid;
     private String startDate;
     private String endDate;
+
 }

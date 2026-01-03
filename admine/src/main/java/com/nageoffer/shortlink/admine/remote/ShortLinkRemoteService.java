@@ -1,16 +1,14 @@
 package com.nageoffer.shortlink.admine.remote;
 
 
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.http.HttpUtil;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.TypeReference;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.nageoffer.shortlink.admine.common.convention.result.Result;
 import com.nageoffer.shortlink.admine.remote.dto.req.*;
-import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkCreateRespDTO;
-import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkGroupCountQueryRespDTO;
-import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkPageRespDTO;
-import com.nageoffer.shortlink.admine.remote.dto.resp.ShortLinkStatsRespDTO;
+import com.nageoffer.shortlink.admine.remote.dto.resp.*;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.HashMap;
@@ -126,4 +124,14 @@ public interface ShortLinkRemoteService {
         return JSON.parseObject(resultPageStr, new TypeReference<>() {
         });
     }
+
+  default  Result<IPage<ShortLinkStatsAccessRecordRespDTO>> shortLinkStatsAccessRecord(ShortLinkStatsAccessRecordReqDTO requestParam){
+      Map<String, Object> stringObjectMap = BeanUtil.beanToMap(requestParam, false, true);
+      stringObjectMap.remove("orders");
+      stringObjectMap.remove("records");
+
+      String resultPageStr = HttpUtil.get("http://127.0.0.1:8001/api/short-link/v1/stats/access-record",stringObjectMap);
+      return JSON.parseObject(resultPageStr, new TypeReference<>() {
+      });
+  }
 }
