@@ -106,6 +106,9 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         linkDO.setShortUri(suffix);
         linkDO.setFullShortUrl(fullshortlink);//完整短链接
         linkDO.setEnableStatus(0);
+        linkDO.setTotalPv(0);
+        linkDO.setTotalUv(0);
+        linkDO.setTotalUip(0);
         linkDO.setFavicon(getFavicon(shortLinkCreateReqDTO.getOriginUrl()));
         ShortLinkGotoDO linkGotoDO = ShortLinkGotoDO.builder()
                 .fullShortUrl(fullshortlink)
@@ -452,8 +455,8 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                         .date(new Date())
                         .country("中国")
                         .cnt(1)
-                        .province(actualProvince =unknowFlag ? "未知" : province)
-                        .city(actualCity =unknowFlag ? "未知" : jsonObject.getString("city"))
+                        .province(actualProvince = unknowFlag ? "未知" : province)
+                        .city(actualCity = unknowFlag ? "未知" : jsonObject.getString("city"))
                         .adcode(unknowFlag ? "未知" : jsonObject.getString("adcode"))
                         .build();
                 linkLocaleStatsMapper.shortLinkLocaleState(linkLocaleStats);
@@ -505,13 +508,16 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                         .gid(gid)
                         .network(network)
                         .device(device)
-                        .locale("中国-"+actualProvince+"-"+actualCity)
+                        .locale("中国-" + actualProvince + "-" + actualCity)
                         .user(uv.get())
                         .ip(remoteAddr)
                         .browser(browser)
                         .os(os)
                         .build();
                 linkAccessLogsMapper.insert(linkAccessLogsDO);
+                //实现短链接访问统计自增
+                baseMapper.increamStats(gid, fullshortUri, 1, uvFirstFlag.get() ? 1 : 0, uipFirstFlag ? 1 : 0);
+
             }
 
         } catch (Exception e) {
