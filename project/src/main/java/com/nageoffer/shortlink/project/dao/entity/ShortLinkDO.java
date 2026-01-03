@@ -84,10 +84,25 @@ public class  ShortLinkDO  extends BaseDO {
      */
     @TableField("`describe`")//与MYsql中的关键字describe(查看表结构)冲突,使用反引号进行对应
     private String describe;
+
     /**
      * 网站标识
      */
     private  String favicon;
 
+    /**
+     * 历史uv
+     */
+    private Integer totalUv;
+
+    /**
+     * 历史pv
+     */
+    private Integer totalPv;
+
+    /**
+     * 历史uip
+     */
+    private Integer totalUip;
 }
 

@@ -12,5 +12,12 @@ import lombok.Data;
 @Data
 public class ShortLinkPageReqDTO extends Page<ShortLinkDO> {
     //对某个分组进行分，直接传回
-private String gid;
+    /**
+     * 分组标识
+     */
+    private String gid;
+    /**
+     * 排序标识（按那个字段进行排序）
+     */
+    private String orderByTage;
 }

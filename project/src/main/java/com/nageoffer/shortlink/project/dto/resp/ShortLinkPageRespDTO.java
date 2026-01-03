@@ -65,4 +65,32 @@ public class ShortLinkPageRespDTO {
      * 网站标识
      */
     private String favicon;
+    //分页查询的返回参数也要进行修改  在不同的功能中使用不同的字段
+
+    /**
+     * 历史uv
+     */
+    private Integer totalUv;
+
+    /**
+     * 今日uv
+     */
+    private Integer toDayUv;
+
+    /**
+     * 历史pv
+     */
+    private Integer totalPv;
+    /**
+     * 今日pv
+     */
+    private Integer toDayPv;
+    /**
+     * 历史uip
+     */
+    private Integer totalUip;
+    /**
+     * 今日uip
+     */
+    private Integer toDayUip;
 }
