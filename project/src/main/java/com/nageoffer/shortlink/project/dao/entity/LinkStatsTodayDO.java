@@ -57,7 +57,7 @@ public class LinkStatsTodayDO {
     /**
      * 今日IP数
      */
-    private Integer todayIpCount;
+    private Integer todayUip;
 
     /**
      * 创建时间

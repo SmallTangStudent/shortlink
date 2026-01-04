@@ -89,6 +89,8 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
     private final LinkDeviceStatsMapper linkDeviceStatsMapper;
     //访问短链接的网络类型
     private final LinkNetworkStatsMapper linkNetworkStatsMapper;
+    //每日访问统计
+    private final LinkStatsTodayDOMapper linkStatsTodayDOMapper;
 
     /**
      * 添加短链接
@@ -517,7 +519,16 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                 linkAccessLogsMapper.insert(linkAccessLogsDO);
                 //实现短链接访问统计自增
                 baseMapper.increamStats(gid, fullshortUri, 1, uvFirstFlag.get() ? 1 : 0, uipFirstFlag ? 1 : 0);
-
+                //对每日访问进行统计增加
+                LinkStatsTodayDO todayDO = LinkStatsTodayDO.builder()
+                        .fullShortUrl(fullshortUri)
+                        .gid(gid)
+                        .date(new Date())
+                        .todayPv(1)
+                        .todayUv(uvFirstFlag.get() ? 1 : 0)
+                        .todayUip(uipFirstFlag ? 1 : 0)
+                        .build();
+                linkStatsTodayDOMapper.shortLinktoDayState(todayDO);
             }
 
         } catch (Exception e) {
