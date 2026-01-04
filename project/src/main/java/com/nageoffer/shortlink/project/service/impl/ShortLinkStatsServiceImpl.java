@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.nageoffer.shortlink.project.dao.entity.*;
 import com.nageoffer.shortlink.project.dao.mapper.*;
+import com.nageoffer.shortlink.project.dto.req.ShortLinkGroupStatsAccessRecordReqDTO;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkGroupStatsReqDTO;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkStatsAccessRecordReqDTO;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkStatsReqDTO;
@@ -233,7 +234,6 @@ public class ShortLinkStatsServiceImpl implements ShortLinkStatsService {
     }
 
 
-
     /**
      * 查询分组内部的短链接指定时间内监控数据---传的参数是不同的---
      */
@@ -384,6 +384,46 @@ public class ShortLinkStatsServiceImpl implements ShortLinkStatsService {
                 .deviceStats(deviceStats)
                 .networkStats(networks)
                 .build();
+    }
+    /**
+     * 访问分组指定时间内访问记录监控数据
+     * @param requestParam
+     * @return
+     */
+    @Override
+    public IPage<ShortLinkStatsAccessRecordRespDTO> shortLinkGroupStatsAccessRecord(ShortLinkGroupStatsAccessRecordReqDTO requestParam) {
+            //设置查询条件
+            LambdaQueryWrapper<LinkAccessLogsDO> queryWrapper = Wrappers.lambdaQuery(LinkAccessLogsDO.class)
+                    .eq(LinkAccessLogsDO::getGid, requestParam.getGid())
+                    .between(LinkAccessLogsDO::getCreateTime, requestParam.getStartDate(), requestParam.getEndDate())
+                    .eq(LinkAccessLogsDO::getDelFlag, 0)
+                    .orderByDesc(LinkAccessLogsDO::getCreateTime);
+
+            //查询符合参数的分页信息
+            IPage<LinkAccessLogsDO> linkAccessLogsDOIPage = linkAccessLogsMapper.selectPage(requestParam, queryWrapper);
+            IPage<ShortLinkStatsAccessRecordRespDTO> actualResult = linkAccessLogsDOIPage.convert(each -> BeanUtil.toBean(each, ShortLinkStatsAccessRecordRespDTO.class));
+            //获取所有用户列表
+            List<String> userAccessLogsList = actualResult.getRecords().stream().map(ShortLinkStatsAccessRecordRespDTO::getUser).toList();
+            if (CollectionUtil.isEmpty(userAccessLogsList)) {
+                return actualResult;
+            }
+            List<Map<String,Object>> uvTypeList = linkAccessLogsMapper.selectGroupUvTypeByUsers(
+                    requestParam.getGid(),
+                    requestParam.getStartDate() ,
+                    requestParam.getEndDate(),
+                    userAccessLogsList
+            );
+            actualResult.getRecords().forEach(each->{
+                        String uvType = uvTypeList.stream()
+                                .filter(item -> Objects.equals(each.getUser(), item.get("user")))
+                                .findFirst()
+                                .map(item -> item.get("uvType"))
+                                .map(Object::toString)
+                                .orElse("旧访客");
+                        each.setUvType(uvType);
+                    }
+            );
+            return actualResult;
     }
 
 }

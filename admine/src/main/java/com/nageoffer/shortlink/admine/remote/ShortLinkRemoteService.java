@@ -147,4 +147,13 @@ public interface ShortLinkRemoteService {
        return JSON.parseObject(resultPageStr, new TypeReference<>() {
        });
    }
+
+   default Result<IPage<ShortLinkStatsAccessRecordRespDTO>> shortLinkGroupStatsAccessRecord(ShortLinkGroupStatsAccessRecordReqDTO requestParam){
+       Map<String, Object> stringObjectMap = BeanUtil.beanToMap(requestParam, false, true);
+       stringObjectMap.remove("orders");
+       stringObjectMap.remove("records");
+       String resultPageStr = HttpUtil.get("http://127.0.0.1:8001/api/short-link/v1/stats/access-record/group",stringObjectMap);
+       return JSON.parseObject(resultPageStr, new TypeReference<>() {
+       });
+   }
 }

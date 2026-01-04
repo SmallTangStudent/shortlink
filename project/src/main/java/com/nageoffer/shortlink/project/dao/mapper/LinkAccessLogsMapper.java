@@ -151,4 +151,34 @@ public interface LinkAccessLogsMapper extends BaseMapper<LinkAccessLogsDO> {
             " create_time >= #{param.startDate} and create_time < #{param.endDate} + INTERVAL 1 DAY " +
             " group by gid ;")
     LinkAccessStatsDO findGroupPvUvUipStatsByShortLink(@Param("param") ShortLinkGroupStatsReqDTO requestParam);
+    /**
+     * 访问分组指定时间内访问记录监控数据----判断每个访客的类型-----新老访客
+     * @param
+     * @return
+     */
+    @Select("<script> " +
+            "SELECT " +
+            "    user, " +
+            "    CASE " +
+            "        WHEN MIN(create_time) BETWEEN #{startDate} AND #{endDate} THEN '新访客' " +
+            "        ELSE '老访客' " +
+            "    END AS uvType " +
+            "FROM " +
+            "    t_link_access_logs " +
+            "WHERE " +
+            "    gid = #{gid} " +
+            "    AND user IN " +
+            "    <foreach item='item' index='index' collection='userAccessLogsList' open='(' separator=',' close=')'> " +
+            "        #{item} " +
+            "    </foreach> " +
+            "GROUP BY " +
+            "    user;" +
+            "    </script>"
+    )
+    //三个以上的参数应该封装为实体进行传参
+    List<Map<String, Object>> selectGroupUvTypeByUsers(@Param("gid") String gid,
+                                                       @Param("startDate") String startDate,
+                                                       @Param("endDate") String endDate,
+                                                       @Param("userAccessLogsList") List<String> userAccessLogsList);
+
 }
