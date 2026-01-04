@@ -12,4 +12,8 @@ import lombok.Data;
 public class ShortLinkPageReqDTO extends Page {
     //对某个分组进行分，直接传回
 private String gid;
+    /**
+     * 排序标识
+     */
+    private String orderTag;
 }

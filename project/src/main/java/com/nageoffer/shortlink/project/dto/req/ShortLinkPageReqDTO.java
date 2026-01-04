@@ -17,7 +17,7 @@ public class ShortLinkPageReqDTO extends Page<ShortLinkDO> {
      */
     private String gid;
     /**
-     * 排序标识（按那个字段进行排序）
+     * 排序标识
      */
-    private String orderByTage;
+    private String orderTag;
 }

@@ -104,5 +104,24 @@ public class  ShortLinkDO  extends BaseDO {
      * 历史uip
      */
     private Integer totalUip;
+
+    //为了方便返回给前端所有的信息
+    /**
+     * 今日PV
+     */
+    @TableField(exist = false)
+    private Integer todayPv;
+
+    /**
+     * 今日UV
+     */
+    @TableField(exist = false)
+    private Integer todayUv;
+
+    /**
+     * 今日UIP
+     */
+    @TableField(exist = false)
+    private Integer todayUip;
 }
 

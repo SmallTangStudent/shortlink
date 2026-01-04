@@ -65,4 +65,34 @@ public class ShortLinkPageRespDTO {
      * 网站标识
      */
     private String favicon;
+
+    /**
+     * 今日PV
+     */
+    private Integer todayPv;
+    /**
+     * 今日UV
+     */
+    private Integer todayUv;
+
+    /**
+     * 今日UIP
+     */
+    private Integer todayUip;
+
+    /**
+     * 历史UIP
+     */
+    private Integer totalUip;
+
+    /**
+     * 历史Uv
+     */
+    private Integer totalUv;
+
+    /**
+     * 历史Pv
+     */
+    private Integer totalPv;
+
 }
