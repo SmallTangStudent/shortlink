@@ -3,6 +3,7 @@ package com.nageoffer.shortlink.project.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.nageoffer.shortlink.project.dao.entity.LinkAccessLogsDO;
+import com.nageoffer.shortlink.project.dao.entity.LinkAccessStatsDO;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkStatsReqDTO;
 import com.nageoffer.shortlink.project.dto.resp.ShortLinkStatsTopIpRespDTO;
 import org.apache.ibatis.annotations.Mapper;
@@ -20,12 +21,22 @@ import java.util.Map;
  */
 @Mapper
 public interface LinkAccessLogsMapper extends BaseMapper<LinkAccessLogsDO> {
+    /**
+     * 访问单个短链接指定时间段内ip访问次数
+     * @param requestParam
+     * @return
+     */
     @Select("select ip,count(*) as cnt from t_link_access_logs" +
             " where full_short_url=#{param.fullShortUrl} and gid=#{param.gid} and " +
             "create_time >= #{param.startDate} and create_time < #{param.endDate} + INTERVAL 1 DAY" +
             " group by full_short_url,gid,ip")
     List<ShortLinkStatsTopIpRespDTO> listTopIpByShortLink(@Param("param") ShortLinkStatsReqDTO requestParam);
 
+    /**
+     *
+     * @param requestParam
+     * @return    查询在指定时间内部访问的新老访客的数量各是多少
+     */
     @Select("SELECT " +
             "  SUM(old_user) AS oldUserCnt, " +
             "  SUM(new_user) AS newUserCnt  " +
@@ -44,7 +55,7 @@ public interface LinkAccessLogsMapper extends BaseMapper<LinkAccessLogsDO> {
     HashMap<String, Object> findUvTypeCntByShortLink(@Param("param") ShortLinkStatsReqDTO requestParam);
 
     /**
-     * 访问单个短链接指定时间内访问记录监控数据----判断新老用户的底层
+     * 访问单个短链接指定时间内访问记录监控数据----判断每个访客的类型-----新老访客
      * @param
      * @return
      */
@@ -74,4 +85,21 @@ public interface LinkAccessLogsMapper extends BaseMapper<LinkAccessLogsDO> {
                                                   @Param("startDate") String startDate,
                                                   @Param("endDate") String endDate,
                                                   @Param("userAccessLogsList") List<String> userAccessLogsList);
+
+    /**
+     * 查询指定短链接在指定期限内的的pv uv uip
+     * @param requestParam
+     * @return
+     */
+    @Select("select count(user) as pv , " +
+            " count(distinct user) as uv , " +
+            "count(distinct ip) as uip " +
+            "from t_link_access_logs where " +
+            " full_short_url = #{param.fullShortUrl} and " +
+            " gid = #{param.gid} and " +
+            " create_time >= #{param.startDate} and create_time < #{param.endDate} + INTERVAL 1 DAY " +
+            " group by full_short_url,gid ;")
+    LinkAccessStatsDO findPvUvUipStatsByShortLink(@Param("param") ShortLinkStatsReqDTO requestParam);
+
+
 }

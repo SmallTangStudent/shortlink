@@ -46,8 +46,8 @@ public class ShortLinkStatsServiceImpl implements ShortLinkStatsService {
         if (CollUtil.isEmpty(shortLinkStatsAccessDailyRespDTOS)) {
             return null;
         }
-
-
+//统计某个短链接的pv、uv、uip
+        LinkAccessStatsDO pvuvuipstats = linkAccessLogsMapper.findPvUvUipStatsByShortLink(requestParam);
         /**
          * 基础数据封装---ShortLinkStatsAccessDailyRespDTO
          * 封装的是从开始时间到结束时间之间的每天的信息---返回的是List集合
@@ -173,6 +173,9 @@ public class ShortLinkStatsServiceImpl implements ShortLinkStatsService {
         });
         //全部封装完毕
       return   ShortLinkStatsRespDTO.builder()
+              .pv(pvuvuipstats.getPv())
+              .uv(pvuvuipstats.getUv())
+              .uip(pvuvuipstats.getUip())
               .daily(shortLinkStatsAccessDailyRespDTOs)
               .localeCnStats(shortLinkStatsLocaleCNRespDTOS)
               .hourStats(hours)
