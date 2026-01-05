@@ -342,7 +342,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                     .eq(ShortLinkDO::getFullShortUrl, fullshortUri)
                     .eq(ShortLinkDO::getDelFlag, 0);
             ShortLinkDO selectOne = baseMapper.selectOne(queryWrapper);
-            if (selectOne == null || selectOne.getValidDate().before(new Date())) {//没有信息或者失效赋为空值--因为现在是布隆中有数据库中无或失效
+            if (selectOne == null || (selectOne.getValidDate()!=null&&selectOne.getValidDate().before(new Date()))) {//没有信息或者失效赋为空值--因为现在是布隆中有数据库中无或失效
                 //查到的短链接不一定都是有效，可能是已经过了有效期的---判断
                 //失效的也摄入空值
                 stringRedisTemplate.opsForValue()
