@@ -382,6 +382,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
      */
     @Override
     //返回值上---先使用一个基础类型---再包一个类和记录数量
+
     public ShortLinkBatchCreateRespDTO batchAddShortLink(ShortLinkBatchCreateReqDTO shortLinkBatchCreateReqDTO) {
         List<String> originUrls = shortLinkBatchCreateReqDTO.getOriginUrls();
         List<String> describes = shortLinkBatchCreateReqDTO.getDescribes();
