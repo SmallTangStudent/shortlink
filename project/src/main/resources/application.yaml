@@ -26,6 +26,9 @@ mybatis-plus:
       prefix: /templates/
       suffix: .html
 short-link:
+  # 设置默认domain,前端就不需要再传domain了
+  domain:
+    default: nurl.ink:8001
   stats:
     locale:
       amap-key: 88783c9302c79ff42c43023b1c982256

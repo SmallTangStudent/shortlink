@@ -79,6 +79,9 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
     //把高德平台key注入
     @Value("${short-link.stats.locale.amap-key}")
     private String statsLocalAmapkey;
+    //设置默认域名--前端不用再传
+    @Value("${short-link.domain.default}")
+    private String createShortLinkDefaultDomain;
     //统计访问短链接的操作系统
     private final LinkOsStatsMapper linkOsStatsMapper;
     //统计访问短链接的浏览器
@@ -104,8 +107,9 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         //先复制简单的属性
         ShortLinkDO linkDO = BeanUtil.toBean(shortLinkCreateReqDTO, ShortLinkDO.class);
         String suffix = generateSuffix(shortLinkCreateReqDTO);//生成短链接--短码
-        String fullshortlink = shortLinkCreateReqDTO.getDomain() + '/' + suffix;
+        String fullshortlink = createShortLinkDefaultDomain + '/' + suffix;//设置默认域名
         linkDO.setShortUri(suffix);
+        linkDO.setDomain(createShortLinkDefaultDomain);
         linkDO.setFullShortUrl(fullshortlink);//完整短链接
         linkDO.setEnableStatus(0);
         linkDO.setTotalPv(0);
@@ -263,8 +267,14 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         //
         //shortUri只是短链接的后缀
         String serverName = request.getServerName();//通过请求获取域名进行拼接
-        //获取完整短链接
-        String fullshortUri = serverName + "/" + shortUri;
+       //对端口进行加工
+        String serverPort = Optional.of(request.getServerPort())
+                .filter(each -> !Objects.equals(each, 80))
+                .map(String::valueOf)
+                .map(each -> ":" + each)
+                .orElse("");
+        //获取完整短链接=====带上端口号
+        String fullshortUri = serverName +serverPort+ "/" + shortUri;
         String originalLink = stringRedisTemplate.opsForValue().get(String.format(GOTO_SHORT_LINK_KEY, fullshortUri));
         if (StrUtil.isNotBlank(originalLink)) {
             //跳转则更新监控值
