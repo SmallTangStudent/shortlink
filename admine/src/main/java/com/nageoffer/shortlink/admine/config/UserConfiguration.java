@@ -21,8 +21,10 @@ public class UserConfiguration {
     public FilterRegistrationBean<UserTransmitFilter> globalUserTransmitFilter(StringRedisTemplate stringRedisTemplate) {
         FilterRegistrationBean<UserTransmitFilter> registration = new FilterRegistrationBean<>();
         registration.setFilter(new UserTransmitFilter(stringRedisTemplate));
-        registration.addUrlPatterns("/*");
-        registration.setOrder(0);
+        // 只拦截admin模块的请求路径，不拦截project模块的请求
+        registration.addUrlPatterns("/api/short-link/admine/*");
+        registration.addUrlPatterns("/api/short-link/admin/*");  // 添加批量创建的路径
+        registration.setOrder(1); // 设置优先级
         return registration;
     }
 }

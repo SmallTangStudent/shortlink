@@ -22,7 +22,11 @@ public class LinkUtil {
      */
     public static long getLinkCacheValidTime(Date validate){
         return Optional.ofNullable(validate)
-                .map(each-> DateUtil.between(new Date(),each, DateUnit.MS))//有 有效期  则推迟
+                .map(each -> {
+                    long between = DateUtil.between(new Date(), each, DateUnit.MS);
+                    // 如果计算出的时间差是负数（已过期），则返回1毫秒（最小有效时间）
+                    return Math.max(between, 1);
+                })
                 .orElse(DEFAULT_CACHE_VALID_TIME);//默认有效期
     }
 

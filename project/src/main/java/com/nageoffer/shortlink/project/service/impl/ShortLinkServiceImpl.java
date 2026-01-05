@@ -20,12 +20,11 @@ import com.nageoffer.shortlink.project.common.convention.exception.ClientExcepti
 import com.nageoffer.shortlink.project.common.enums.VailDateTypeEnum;
 import com.nageoffer.shortlink.project.dao.entity.*;
 import com.nageoffer.shortlink.project.dao.mapper.*;
+import com.nageoffer.shortlink.project.dto.req.ShortLinkBatchCreateReqDTO;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkCreateReqDTO;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkPageReqDTO;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkUpdateReqDTO;
-import com.nageoffer.shortlink.project.dto.resp.ShortLinkCreateRespDTO;
-import com.nageoffer.shortlink.project.dto.resp.ShortLinkGroupCountQueryRespDTO;
-import com.nageoffer.shortlink.project.dto.resp.ShortLinkPageRespDTO;
+import com.nageoffer.shortlink.project.dto.resp.*;
 import com.nageoffer.shortlink.project.service.ShortLinkService;
 import com.nageoffer.shortlink.project.toolkit.HashUtil;
 import com.nageoffer.shortlink.project.toolkit.LinkUtil;
@@ -76,6 +75,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
     private final LinkAccessStatsMapper linkAccessStatsMapper;
     //统计地区访问统计
     private final LinkLocaleStatsMapper linkLocaleStatsMapper;
+    private final ShortLinkMapper shortLinkMapper;
     //把高德平台key注入
     @Value("${short-link.stats.locale.amap-key}")
     private String statsLocalAmapkey;
@@ -139,10 +139,15 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         //添加到link_goto的表中---以fullshortlink为分片键
         shortLinkGotoMapper.insert(linkGotoDO);
         //添加后做缓存预热
+        long cacheValidTime = LinkUtil.getLinkCacheValidTime(linkDO.getValidDate());
+        // 确保缓存时间不为负数或零
+        if (cacheValidTime <= 0) {
+            cacheValidTime = 1; // 最小有效时间
+        }
         stringRedisTemplate.opsForValue().set
                 (String.format(GOTO_SHORT_LINK_KEY, fullshortlink),
                         shortLinkCreateReqDTO.getOriginUrl(),
-                        LinkUtil.getLinkCacheValidTime(linkDO.getValidDate()),
+                        cacheValidTime,
                         TimeUnit.MILLISECONDS);
         return ShortLinkCreateRespDTO.builder()
                 //TODO 暂时写死,后期有域名管理进行替代
@@ -267,14 +272,14 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         //
         //shortUri只是短链接的后缀
         String serverName = request.getServerName();//通过请求获取域名进行拼接
-       //对端口进行加工
+        //对端口进行加工
         String serverPort = Optional.of(request.getServerPort())
                 .filter(each -> !Objects.equals(each, 80))
                 .map(String::valueOf)
                 .map(each -> ":" + each)
                 .orElse("");
         //获取完整短链接=====带上端口号
-        String fullshortUri = serverName +serverPort+ "/" + shortUri;
+        String fullshortUri = serverName + serverPort + "/" + shortUri;
         String originalLink = stringRedisTemplate.opsForValue().get(String.format(GOTO_SHORT_LINK_KEY, fullshortUri));
         if (StrUtil.isNotBlank(originalLink)) {
             //跳转则更新监控值
@@ -350,10 +355,15 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                 return;
             }
             //为了防止大量请求数据库，则第一个访问后加入到redis中
+            long cacheValidTime = LinkUtil.getLinkCacheValidTime(selectOne.getValidDate());
+            // 确保缓存时间不为负数或零
+            if (cacheValidTime <= 0) {
+                cacheValidTime = 1; // 最小有效时间
+            }
             stringRedisTemplate.opsForValue().set(
                     String.format(GOTO_SHORT_LINK_KEY, fullshortUri),
                     selectOne.getOriginUrl(),
-                    LinkUtil.getLinkCacheValidTime(selectOne.getValidDate()),
+                    cacheValidTime,
                     TimeUnit.MILLISECONDS
             );
             //找到长链接进行返回
@@ -362,6 +372,50 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         } finally {
             lock.unlock();
         }
+    }
+
+    /**
+     * 批量创建短链接
+     *
+     * @param shortLinkBatchCreateReqDTO
+     * @return
+     */
+    @Override
+    //返回值上---先使用一个基础类型---再包一个类和记录数量
+    public ShortLinkBatchCreateRespDTO batchAddShortLink(ShortLinkBatchCreateReqDTO shortLinkBatchCreateReqDTO) {
+        List<String> originUrls = shortLinkBatchCreateReqDTO.getOriginUrls();
+        List<String> describes = shortLinkBatchCreateReqDTO.getDescribes();
+        ArrayList<ShortLinkBaseInfoRespDTO> shortLinkBaseInfoRespDTOS = new ArrayList<>();
+        if (originUrls == null || originUrls.size() == 0)
+        {
+            return ShortLinkBatchCreateRespDTO.builder()
+                    .total(0)
+                    .baseLinkInfos(shortLinkBaseInfoRespDTOS)
+                    .build();
+        }
+        for (int i = 0; i < originUrls.size(); i++) {
+            //封装为ShortLinkCreateReqDTO---方便直接调用单一创建的impl方法
+            ShortLinkCreateReqDTO creatbean = BeanUtil.toBean(shortLinkBatchCreateReqDTO, ShortLinkCreateReqDTO.class);
+            creatbean.setOriginUrl(originUrls.get(i));
+            creatbean.setDescribe(describes.get(i));
+            try {
+                //进行新增----采用的单条新增策略---批量只是缓解了网络压力--对性能没有提升
+                ShortLinkCreateRespDTO shortLinkCreateRespDTO = addShortLink(creatbean);
+                //增加后获得新增的完整短链接
+                ShortLinkBaseInfoRespDTO shortLinkBaseInfoRespDTO = ShortLinkBaseInfoRespDTO.builder()
+                        .fullShortUrl(shortLinkCreateRespDTO.getFullShortUrl())
+                        .originUrl(shortLinkCreateRespDTO.getOriginUrl())
+                        .describe(creatbean.getDescribe())
+                        .build();
+                shortLinkBaseInfoRespDTOS.add(shortLinkBaseInfoRespDTO);
+            } catch (Throwable ex) {
+                log.error("批量创建短链接失败，原始参数：{}", originUrls.get(i));
+            }
+        }
+        return ShortLinkBatchCreateRespDTO.builder()
+                .baseLinkInfos(shortLinkBaseInfoRespDTOS)
+                .total(originUrls.size())
+                .build();
     }
 
     //监控方法，在短链接跳转的时候进行调用
@@ -578,30 +632,38 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
      * @param url
      * @return
      */
-    @SneakyThrows
     private String getFavicon(String url) {
-        URL targetUrl = new URL(url);
-        HttpURLConnection connection = (HttpURLConnection) targetUrl.openConnection();
-        connection.setInstanceFollowRedirects(false);
-        connection.setRequestMethod("GET");
-        connection.connect();
-        int responseCode = connection.getResponseCode();
-        if (responseCode == HttpURLConnection.HTTP_MOVED_PERM || responseCode == HttpURLConnection.HTTP_MOVED_TEMP) {
-            String redirectUrl = connection.getHeaderField("Location");
-            if (redirectUrl != null) {
-                URL newUrl = new URL(redirectUrl);
-                connection = (HttpURLConnection) newUrl.openConnection();
-                connection.setRequestMethod("GET");
-                connection.connect();
-                responseCode = connection.getResponseCode();
+        try {
+            URL targetUrl = new URL(url);
+            HttpURLConnection connection = (HttpURLConnection) targetUrl.openConnection();
+            connection.setConnectTimeout(3000); // 设置连接超时3秒
+            connection.setReadTimeout(3000);    // 设置读取超时3秒
+            connection.setInstanceFollowRedirects(false);
+            connection.setRequestMethod("GET");
+            connection.connect();
+            int responseCode = connection.getResponseCode();
+            if (responseCode == HttpURLConnection.HTTP_MOVED_PERM || responseCode == HttpURLConnection.HTTP_MOVED_TEMP) {
+                String redirectUrl = connection.getHeaderField("Location");
+                if (redirectUrl != null) {
+                    URL newUrl = new URL(redirectUrl);
+                    connection = (HttpURLConnection) newUrl.openConnection();
+                    connection.setConnectTimeout(3000);
+                    connection.setReadTimeout(3000);
+                    connection.setRequestMethod("GET");
+                    connection.connect();
+                    responseCode = connection.getResponseCode();
+                }
             }
-        }
-        if (responseCode == HttpURLConnection.HTTP_OK) {
-            Document document = Jsoup.connect(url).get();
-            Element faviconLink = document.select("link[rel~=(?i)^(shortcut )?icon]").first();
-            if (faviconLink != null) {
-                return faviconLink.attr("abs:href");
+            if (responseCode == HttpURLConnection.HTTP_OK) {
+                Document document = Jsoup.connect(url).timeout(3000).get();
+                Element faviconLink = document.select("link[rel~=(?i)^(shortcut )?icon]").first();
+                if (faviconLink != null) {
+                    return faviconLink.attr("abs:href");
+                }
             }
+        } catch (Exception e) {
+            // 获取favicon失败不影响主流程，记录日志后返回null
+            log.warn("获取网站favicon失败, url: {}, 错误信息: {}", url, e.getMessage());
         }
         return null;
     }
