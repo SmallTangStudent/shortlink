@@ -2,6 +2,7 @@ package com.nageoffer.shortlink.admine.service.impl;
 
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.lang.UUID;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -29,6 +30,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -129,10 +131,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
         if (userDo == null) {
             throw new ClientException(UserErrorCodeEnum.USER_NULL);
         }
-        if (stringRedisTemplate.hasKey("login_" + userLoginReqDTO.getUsername())) {
-            // System.out.println("到这了");
-            stringRedisTemplate.delete("login_" + userLoginReqDTO.getUsername());
-            // throw new ClientException(UserErrorCodeEnum.USER_LOGINED);
+        Map<Object, Object> hasLoginMap = stringRedisTemplate.opsForHash().entries("login_" + userLoginReqDTO.getUsername());
+        if (CollUtil.isNotEmpty(hasLoginMap)) {
+            String token = hasLoginMap.keySet().stream().findFirst().map(Object::toString).orElseThrow(() -> new ClientException("登陆失败"));
+            return new UserLoginRespDTO(token);//支持重复登录--多端登录---使用的是相同的token
         }
         String uuid = UUID.randomUUID().toString();
         //JSON.toJSONString(uuid)是用户信息
