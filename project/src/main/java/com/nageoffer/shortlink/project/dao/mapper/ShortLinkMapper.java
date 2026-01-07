@@ -31,7 +31,6 @@ public interface ShortLinkMapper extends BaseMapper<ShortLinkDO> {
                       @Param("totalUip") int totalUip
                         );
 
-
     /**
      * 分页统计短链接
      */

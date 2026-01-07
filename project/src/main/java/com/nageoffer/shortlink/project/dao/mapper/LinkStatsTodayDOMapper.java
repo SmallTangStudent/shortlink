@@ -23,5 +23,4 @@ public interface LinkStatsTodayDOMapper extends BaseMapper<LinkStatsTodayDO> {
             "(#{linktoDayStats.fullShortUrl}, #{linktoDayStats.gid}, #{linktoDayStats.date},#{linktoDayStats.todayPv},#{linktoDayStats.todayUv},#{linktoDayStats.todayUip} ,NOW(),NOW(),0) " +
             "ON DUPLICATE KEY UPDATE today_pv=today_pv + #{linktoDayStats.todayPv},today_uv=today_uv + #{linktoDayStats.todayUv},today_uip=today_uip + #{linktoDayStats.todayUip};")
     void shortLinktoDayState(@Param("linktoDayStats") LinkStatsTodayDO linkStatsTodayDO);
-
 }

@@ -65,6 +65,11 @@ public class  ShortLinkDO  extends BaseDO {
     private Integer enableStatus;
 
     /**
+     * 删除时间
+     */
+    private Long delTime;
+
+    /**
      * 创建类型 0：控制台 1：接口
      */
     private Integer createdType;
