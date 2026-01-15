@@ -933,7 +933,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                 throw new ServiceException("短链接频繁生产,请稍后");
             }
             //通过hash
-            shorturi = HashUtil.hashToBase62(originUrl + System.currentTimeMillis());//这个是有bug的   生成的62进制数是不会变的,所以加上时间进行生成
+            shorturi = HashUtil.hashToBase62(originUrl + System.nanoTime());//这个是有bug的   生成的62进制数是不会变的,所以加上时间进行生成
             if (!rBloomFilter.contains(createShortLinkDefaultDomain + '/' + shorturi)) {
                 //domain使用的是默认的
                 break;
