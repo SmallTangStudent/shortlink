@@ -32,3 +32,11 @@ short-link:
   stats:
     locale:
       amap-key: 88783c9302c79ff42c43023b1c982256
+
+
+rocketmq:
+  name-server: common-rocketmq-dev.magestack.cn:9876
+  producer:
+    group: kiki
+    send-message-timeout: 2000
+    retry-times-when-send-failed: 1

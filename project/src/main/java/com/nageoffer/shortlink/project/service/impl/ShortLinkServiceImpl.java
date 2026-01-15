@@ -30,6 +30,7 @@ import com.nageoffer.shortlink.project.dto.req.ShortLinkPageReqDTO;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkUpdateReqDTO;
 import com.nageoffer.shortlink.project.dto.resp.*;
 import com.nageoffer.shortlink.project.mq.producer.DelayShortLinkStatsProducer;
+import com.nageoffer.shortlink.project.mq.producer.ShortLinkStatsMQProducer;
 import com.nageoffer.shortlink.project.service.LinkStatsTodayService;
 import com.nageoffer.shortlink.project.service.ShortLinkService;
 import com.nageoffer.shortlink.project.toolkit.HashUtil;
@@ -102,11 +103,15 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
     private final LinkNetworkStatsMapper linkNetworkStatsMapper;
     //每日访问统计
     private final LinkStatsTodayDOMapper linkStatsTodayDOMapper;
-
+    //redis实现延迟队列
     private final DelayShortLinkStatsProducer delayShortLinkStatsProducer;
+    //MQ消息队列实现延迟队列
+    private final ShortLinkStatsMQProducer shortLinkStatsMQProducer;
 
     @Value("${short-link.stats.locale.amap-key}")
     private String statsLocaleAmapKey;
+
+
     /**
      * 添加短链接
      *
@@ -114,7 +119,6 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
      * @return
      */
     @Override
-
     public ShortLinkCreateRespDTO addShortLink(ShortLinkCreateReqDTO shortLinkCreateReqDTO) {
         //加个前置校验----过期时间不能小于当前时间
         if (shortLinkCreateReqDTO.getValidDate().before(new Date())) {
@@ -439,9 +443,11 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
         if (StrUtil.isNotBlank(originalLink)) {
             //跳转则更新监控值
 //            shortLinkStats(fullshortUri, null, request, response);
-            ShortLinkStatsRecordDTO statsRecord = buildLinkStatsRecordAndSetUser(fullshortUri, request, response);
-            shortLinkStats(fullshortUri, null, statsRecord);
+            //跳转
             ((HttpServletResponse) response).sendRedirect(originalLink);
+            //通过MQ实现异步统计
+            ShortLinkStatsRecordDTO statsRecord = buildLinkStatsRecordAndSetUser(fullshortUri, request, response);
+            shortLinkStatsMQProducer.sendMessage(statsRecord);
             return;
         }
         //上边是缓存中存在的场景
@@ -477,8 +483,10 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
             if (StrUtil.isNotBlank(originalLink)) {
               //  shortLinkStats(fullshortUri, null, request, response);
                 ShortLinkStatsRecordDTO statsRecord = buildLinkStatsRecordAndSetUser(fullshortUri, request, response);
-                shortLinkStats(fullshortUri, null, statsRecord);
+                //异步MQ
+                shortLinkStatsMQProducer.sendMessage(statsRecord);
                 ((HttpServletResponse) response).sendRedirect(originalLink);
+
                 return;
             }//双重判断不为空 则直接跳转
             LambdaQueryWrapper<ShortLinkGotoDO> linkGotoQueryWrapper = Wrappers.lambdaQuery(ShortLinkGotoDO.class)
@@ -528,7 +536,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
             //找到长链接进行返回
           //  shortLinkStats(fullshortUri, selectOne.getGid(), request, response);
             ShortLinkStatsRecordDTO statsRecord = buildLinkStatsRecordAndSetUser(fullshortUri, request, response);
-            shortLinkStats(fullshortUri, selectOne.getGid(), statsRecord);
+            shortLinkStatsMQProducer.sendMessage(statsRecord);
             ((HttpServletResponse) response).sendRedirect(selectOne.getOriginUrl());
         } finally {
             lock.unlock();
@@ -626,182 +634,6 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                 .network(network)
                 .build();
 
-//        try {
-//            AtomicReference<String> uv = new AtomicReference<>();
-//            Runnable addResponseCookieTask = () -> {
-//                //生成uuid做cookie---新增cookie
-//                uv.set(UUID.fastUUID().toString());
-//                Cookie uvcookie = new Cookie("uv", uv.get());
-//                uvcookie.setMaxAge(60 * 60 * 24 * 30);//生成
-//                uvcookie.setPath(StrUtil.sub(fullshortUri, fullshortUri.indexOf("/"), fullshortUri.length()));//设置cookie的使用路径
-//                ((HttpServletResponse) response).addCookie(uvcookie);
-//                uvFirstFlag.set(Boolean.TRUE);
-//                stringRedisTemplate.opsForSet().add("short-link:stats:uv:" + fullshortUri, uv.get());
-//            };
-//
-//            //判断是否有cookie
-//            if (ArrayUtil.isNotEmpty(cookies)) {
-//                Arrays.stream(cookies)
-//                        .filter(each -> Objects.equals(each.getName(), "uv"))
-//                        .findFirst()
-//                        .map(Cookie::getValue)
-//                        .ifPresentOrElse(
-//                                each -> {
-//                                    uv.set(each);//赋值uuid
-//                                    // 修复核心问题1：先过滤空Cookie值
-//                                    if (StrUtil.isBlank(each)) {
-//                                        // 空值视为无有效Cookie，执行新增逻辑
-//                                        addResponseCookieTask.run();
-//                                        return;
-//                                    }
-//                                    // 修复核心问题2：找到有效uv Cookie，直接标记为非新UV（逻辑回归正常）
-//                                    // 可选：保留Redis验证，仅处理极端异常场景（Redis中无该标识，视为新UV）
-//                                    String uvRedisKey = "short-link:stats:uv:" + fullshortUri; // 修复潜在问题3：增加分隔符----重点
-//                                    Long uvadd = null;
-//                                    try {
-//                                        uvadd = stringRedisTemplate.opsForSet().add(uvRedisKey, each);
-//                                    } catch (Exception e) {
-//                                        log.error("UV统计Redis操作失败，fullshortUri:{}, cookie值:{}", fullshortUri, each, e);
-//                                    }
-//                                    // 正常场景：找到有效Cookie，uvFirstFlag=false；异常场景（Redis无该值）：设为true
-//                                    boolean isNewUv = uvadd != null && uvadd > 0;
-//                                    uvFirstFlag.set(isNewUv);
-//                                    // 打印日志，方便排查
-//                                    log.info("找到uv Cookie，值：{}，Redis add结果：{}，是否为新UV：{}", each, uvadd, isNewUv);
-//                                },
-//                                addResponseCookieTask // 未找到uv Cookie，执行新增逻辑
-//                        );
-//            } else {
-//                addResponseCookieTask.run();
-//            }
-//            //获取ip
-//            String remoteAddr = request.getRemoteAddr();
-//            Long uipAdded = stringRedisTemplate.opsForSet().add("short-link:stats:uip:" + fullshortUri, remoteAddr);
-//            boolean uipFirstFlag = uipAdded != null && uipAdded > 0L;
-//            if (gid == null) {
-//                LambdaQueryWrapper<ShortLinkGotoDO> GotoWrapper = Wrappers.lambdaQuery(ShortLinkGotoDO.class)
-//                        .eq(ShortLinkGotoDO::getFullShortUrl, fullshortUri);
-//                //  System.out.println("打印出来的完整短链接为:"+fullshortUri);
-//                //通过fullshortUri在goto表中进行查找
-//                ShortLinkGotoDO shortLinkGotoDO = shortLinkGotoMapper.selectOne(GotoWrapper);
-//
-//                gid = shortLinkGotoDO.getGid();
-//            }
-//            //统计pv uv uip
-//            LinkAccessStatsDO build = LinkAccessStatsDO.builder()
-//                    .fullShortUrl(fullshortUri)
-//                    .pv(1)
-//                    .uv(uvFirstFlag.get() ? 1 : 0)
-//                    .uip(uipFirstFlag ? 1 : 0)
-//                    .date(new Date())
-//                    .hour(DateUtil.hour(new Date(), true))
-//                    .weekday(DateUtil.dayOfWeekEnum(new Date()).getIso8601Value())
-//                    .gid(gid)
-//                    .build();
-//            linkAccessStatsMapper.insertLinkStats(build);
-//            //统计地区访问
-//            //创建map集合相当于设置参数
-//            HashMap<String, Object> map = new HashMap<>();
-//            map.put("key", statsLocalAmapkey);
-//            map.put("ip", remoteAddr);
-//            //使用hooltool进行发送请求---域名---参数
-//            String s = HttpUtil.get(AMAP_REMOTE_URL, map);
-//            //序列化
-//            JSONObject jsonObject = JSON.parseObject(s);
-//            String infoCode = jsonObject.getString("infocode");
-//            LinkLocaleStatsDO linkLocaleStats;
-//
-//            if (StrUtil.isNotBlank(infoCode) && StrUtil.equals(infoCode, "10000")) {
-//                // System.out.println("到招惹了");
-//                //说明正确
-//                String province = jsonObject.getString("province");
-//                Boolean unknowFlag = StrUtil.equals(province, "[]");
-//                //赋值语句用于保存地区信息在后边（日志）使用
-//                String actualProvince;
-//                String actualCity;
-//                linkLocaleStats = LinkLocaleStatsDO.builder()
-//                        .fullShortUrl(fullshortUri)
-//                        .gid(gid)
-//                        .date(new Date())
-//                        .country("中国")
-//                        .cnt(1)
-//                        .province(actualProvince = unknowFlag ? "未知" : province)
-//                        .city(actualCity = unknowFlag ? "未知" : jsonObject.getString("city"))
-//                        .adcode(unknowFlag ? "未知" : jsonObject.getString("adcode"))
-//                        .build();
-//                linkLocaleStatsMapper.shortLinkLocaleState(linkLocaleStats);
-//                //统计访问操作系统---通过请求头获取
-//                String os = LinkUtil.getOs((HttpServletRequest) request);
-//                LinkOsStatsDO linkosStatsDO = LinkOsStatsDO.builder()
-//                        .fullShortUrl(fullshortUri)
-//                        .gid(gid)
-//                        .date(new Date())
-//                        .cnt(1)
-//                        .os(os)
-//                        .build();
-//                linkOsStatsMapper.shortLinkOsState(linkosStatsDO);
-//
-//                //统计访问的浏览器
-//                String browser = LinkUtil.getBrowser((HttpServletRequest) request);
-//                LinkBrowserStatsDO linkBrowserStatsDO = LinkBrowserStatsDO.builder()
-//                        .fullShortUrl(fullshortUri)
-//                        .gid(gid)
-//                        .date(new Date())
-//                        .cnt(1)
-//                        .browser(browser)
-//                        .build();
-//                linkBrowserStatsMapper.shortLinkBrowserState(linkBrowserStatsDO);
-//
-//                //获取设备信息
-//                String device = LinkUtil.getDevice((HttpServletRequest) request);
-//                LinkDeviceStatsDO linkDeviceStatsDO = LinkDeviceStatsDO.builder()
-//                        .cnt(1)
-//                        .fullShortUrl(fullshortUri)
-//                        .gid(gid)
-//                        .date(new Date())
-//                        .device(device)
-//                        .build();
-//                linkDeviceStatsMapper.shortLinkDeviceState(linkDeviceStatsDO);
-////获取网络信息
-//                String network = LinkUtil.getNetwork((HttpServletRequest) request);
-//                LinkNetworkStatsDO networkStatsDO = LinkNetworkStatsDO.builder()
-//                        .fullShortUrl(fullshortUri)
-//                        .gid(gid)
-//                        .date(new Date())
-//                        .cnt(1)
-//                        .network(network)
-//                        .build();
-//                linkNetworkStatsMapper.shortLinkNetworkState(networkStatsDO);
-//                //监控日志
-//                LinkAccessLogsDO linkAccessLogsDO = LinkAccessLogsDO.builder()
-//                        .fullShortUrl(fullshortUri)
-//                        .gid(gid)
-//                        .network(network)
-//                        .device(device)
-//                        .locale("中国-" + actualProvince + "-" + actualCity)
-//                        .user(uv.get())
-//                        .ip(remoteAddr)
-//                        .browser(browser)
-//                        .os(os)
-//                        .build();
-//                linkAccessLogsMapper.insert(linkAccessLogsDO);
-//                //实现短链接访问统计自增
-//                baseMapper.increamStats(gid, fullshortUri, 1, uvFirstFlag.get() ? 1 : 0, uipFirstFlag ? 1 : 0);
-//                //对每日访问进行统计增加
-//                LinkStatsTodayDO todayDO = LinkStatsTodayDO.builder()
-//                        .fullShortUrl(fullshortUri)
-//                        .gid(gid)
-//                        .date(new Date())
-//                        .todayPv(1)
-//                        .todayUv(uvFirstFlag.get() ? 1 : 0)
-//                        .todayUip(uipFirstFlag ? 1 : 0)
-//                        .build();
-//                linkStatsTodayDOMapper.shortLinktoDayState(todayDO);
-//            }
-//
-//        } catch (Exception e) {
-//            log.error("短链接跳转统计异常", e);
-//        }
     }
 
     public void shortLinkStats(String fullShortUrl, String gid, ShortLinkStatsRecordDTO statsRecord) {
