@@ -43,7 +43,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.shardingsphere.readwritesplitting.exception.checker.DuplicateDataSourceException;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -118,6 +117,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
      * @param shortLinkCreateReqDTO
      * @return
      */
+    @SneakyThrows
     @Override
     public ShortLinkCreateRespDTO addShortLink(ShortLinkCreateReqDTO shortLinkCreateReqDTO) {
         //加个前置校验----过期时间不能小于当前时间
@@ -148,22 +148,25 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                 .build();
         try {
             baseMapper.insert(linkDO);
+            //添加到link_goto的表中---以fullshortlink为分片键
+            shortLinkGotoMapper.insert(linkGotoDO);
         } catch (DuplicateKeyException e) {
             // 已经误判的短链接如何处理
             //redis中存在
             //redis中不存在
             //查数据库--因为insert爆唯一异常不一定是短链接这一个唯一约束发生了异常,可能是其他唯一约束异常,所以判断数据库
-            LambdaQueryWrapper<ShortLinkDO> wrapper = Wrappers.lambdaQuery(ShortLinkDO.class)
-                    .eq(ShortLinkDO::getFullShortUrl, linkDO.getFullShortUrl());
-            ShortLinkDO selectOne = baseMapper.selectOne(wrapper);
-            if (selectOne != null) {
-                log.warn("短链接:{}重复入库", fullshortlink);//完整短链接有唯一索引进行保（防止高并发进行缓存穿透--时间差)
-                throw new DuplicateDataSourceException(fullshortlink);
-            }
+
+//没有必要再进行查询数据库  其实在布隆过滤器那已经判断过  只有一个可以进入数据库,不会触发数据库中的唯一索引
+//            LambdaQueryWrapper<ShortLinkDO> wrapper = Wrappers.lambdaQuery(ShortLinkDO.class)
+//                    .eq(ShortLinkDO::getFullShortUrl, linkDO.getFullShortUrl());
+//            ShortLinkDO selectOne = baseMapper.selectOne(wrapper);
+//            if (selectOne != null) {
+//                log.warn("短链接:{}重复入库", fullshortlink);//完整短链接有唯一索引进行保（防止高并发进行缓存穿透--时间差)
+                throw new ServiceException(String.format("短链接:%s重复入库", fullshortlink));
+            //}
         }
         rBloomFilter.add(fullshortlink);//布隆过滤器---只是加入了布隆过滤器
-        //添加到link_goto的表中---以fullshortlink为分片键
-        shortLinkGotoMapper.insert(linkGotoDO);
+
         //添加后做缓存预热
         long cacheValidTime = LinkUtil.getLinkCacheValidTime(linkDO.getValidDate());
         // 确保缓存时间不为负数或零
@@ -765,7 +768,8 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                 throw new ServiceException("短链接频繁生产,请稍后");
             }
             //通过hash
-            shorturi = HashUtil.hashToBase62(originUrl + System.nanoTime());//这个是有bug的   生成的62进制数是不会变的,所以加上时间进行生成
+            originUrl += UUID.randomUUID().toString();//解决高并发--防止同一秒一起涌入  使用uuid解决
+            shorturi = HashUtil.hashToBase62(originUrl);
             if (!rBloomFilter.contains(createShortLinkDefaultDomain + '/' + shorturi)) {
                 //domain使用的是默认的
                 break;
