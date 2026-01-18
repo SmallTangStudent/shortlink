@@ -33,6 +33,8 @@ import org.springframework.stereotype.Service;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
+import static com.nageoffer.shortlink.admin.common.constant.RedisCacheConstant.USER_LOGIN_KEY;
+
 /**
  * @Date 2025/12/3 20:16
  * @Author 唐晓聪
@@ -149,9 +151,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
          * Value:JSON字符串(用户信息)
          */
 //下边无法设置有效时间
-        stringRedisTemplate.opsForHash().put("login_" + userLoginReqDTO.getUsername(), uuid, JSON.toJSONString(userLoginReqDTO));
+        stringRedisTemplate.opsForHash().put(USER_LOGIN_KEY + userLoginReqDTO.getUsername(), uuid, JSON.toJSONString(userLoginReqDTO));
 //需要特定的函数设置有效时间
-        stringRedisTemplate.expire("login_" + userLoginReqDTO.getUsername(), 30, TimeUnit.MINUTES);
+        stringRedisTemplate.expire(USER_LOGIN_KEY + userLoginReqDTO.getUsername(), 30, TimeUnit.MINUTES);
         return new UserLoginRespDTO(uuid);//返回token
     }
 
@@ -165,16 +167,16 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDo> implements 
     @Override
     public Boolean checklogin(String name, String token) {
         //检查是否登录---检查redis是否还存储啊token(key)
-        return stringRedisTemplate.opsForHash().get("login_" + name, token) != null;
+        return stringRedisTemplate.opsForHash().get(USER_LOGIN_KEY + name, token) != null;
     }
 
     @Override
     public void loginout(String username, String token) {
         //退出登录----删除redis中的数据就可以
-        Object o = stringRedisTemplate.opsForHash().get("login_" + username, token);
+        Object o = stringRedisTemplate.opsForHash().get(USER_LOGIN_KEY + username, token);
         if (o == null) {
             throw new ClientException(UserErrorCodeEnum.USER_NOT_LOGIN);
         }
-        stringRedisTemplate.opsForHash().delete("login_" + username, token);
+        stringRedisTemplate.opsForHash().delete(USER_LOGIN_KEY + username, token);
     }
 }
