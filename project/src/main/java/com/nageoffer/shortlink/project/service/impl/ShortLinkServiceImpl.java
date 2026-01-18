@@ -119,6 +119,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
      */
     @SneakyThrows
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public ShortLinkCreateRespDTO addShortLink(ShortLinkCreateReqDTO shortLinkCreateReqDTO) {
         //加个前置校验----过期时间不能小于当前时间
         if (shortLinkCreateReqDTO.getValidDate().before(new Date())) {
